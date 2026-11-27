@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:box_smart_frontend/screens/painel/entregador_screen.dart';
 import 'package:box_smart_frontend/screens/search_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 import 'box_prime_screen.dart';
-import 'categoria_produtos_screen.dart';
+import 'categoria_produtos_screen.dart' hide ProdutoCard;
 import 'favorites_screen.dart';
 import 'notificacoes_screen.dart';
 import '../main.dart';
@@ -61,6 +62,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late final PageController _bannerController;
   int _paginaBannerAtual = 0;
+  Timer? _bannerTimer;
+  int _totalBanners = 0;
+
+  void _iniciarAutoPlayBanner() {
+    _bannerTimer?.cancel();
+    _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      if (_totalBanners <= 1) return;
+      if (!_bannerController.hasClients) return;
+      _proximoSlideBanner(_totalBanners);
+    });
+  }
 
   late Future<List<dynamic>> _futuroHome;
   String get baseUrl => "https://box-smart-backend.onrender.com";
@@ -188,9 +201,33 @@ class _HomeScreenState extends State<HomeScreen> {
                   un.startsWith('kg') ||
                   nome.contains('patinho') ||
                   nome.contains('alcatra') ||
+                  nome.contains('contra') ||
+                  nome.contains('moída') ||
                   nome.contains('carne') ||
                   nome.contains('frango') ||
-                  nome.contains('queijo');
+                  nome.contains('queijo') ||
+                  nome.contains('presunto') ||
+                  nome.contains('banana') ||
+                  nome.contains('maçã') ||
+                  nome.contains('maca') ||
+                  nome.contains('laranja') ||
+                  nome.contains('tomate') ||
+                  nome.contains('batata') ||
+                  nome.contains('cebola') ||
+                  nome.contains('mamão') ||
+                  nome.contains('mamao') ||
+                  nome.contains('manga') ||
+                  nome.contains('limão') ||
+                  nome.contains('limao') ||
+                  nome.contains('francês') ||
+                  nome.contains('abacate') ||
+                  nome.contains('pera') ||
+                  nome.contains('pêra') ||
+                  nome.contains('cenoura') ||
+                  nome.contains('chuchu') ||
+                  nome.contains('pimentão') ||
+                  nome.contains('pimentao') ||
+                  nome.contains('kg');
 
           final double fator = pesavel
               ? (qtdOrGramas / 1000.0)
@@ -274,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 16,
                         height: 16,
                         fit: BoxFit.contain,
-                        color: AppColors.fundo,
+                        color: Colors.white,
                         colorBlendMode: BlendMode.srcIn,
                       ),
                       /*const Icon(
@@ -539,6 +576,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _bannerController.dispose();
+    _bannerTimer?.cancel();
     super.dispose();
   }
 
@@ -819,10 +857,11 @@ class _HomeScreenState extends State<HomeScreen> {
             top: 0,
             left: 0,
             right: 0,
+            // AppBar da Home
             child: Container(
               height: alturaCabecalho,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.primariaClara,//Colors.grey.shade50,
                 borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(24),
                 ),
@@ -967,7 +1006,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               errorBuilder:
                                   (context, error, stackTrace) =>
                                   Image.asset(
-                                    'assets/logogimptesc.png',
+                                    'assets/logogimptesc1.png',
                                     fit: BoxFit.contain,
                                     errorBuilder: (_, __, ___) =>
                                     const Text(
@@ -1136,6 +1175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       border: Border.all(color: Colors.grey.shade200),
                     ),
                     child: TextField(
+                      textAlignVertical: TextAlignVertical.center,
                       readOnly: true,
                       onTap: () {
                         Navigator.push(
@@ -1157,6 +1197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         });
                       },
                       decoration: InputDecoration(
+                        isDense: true,
                         hintText: 'O que você procura hoje?',
                         hintStyle: TextStyle(
                           fontSize: 12,
@@ -1167,9 +1208,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Colors.grey.shade500,
                           size: 20,
                         ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                          minHeight: 36,
+                        ),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
-                          vertical: 10,
+                          vertical: 8,
+                          horizontal: 12,
                         ),
                       ),
                     ),
@@ -1206,6 +1252,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         final int totalImagens = imagens.length;
+        _totalBanners = totalImagens;
 
         return SliverToBoxAdapter(
           child: Container(
@@ -1221,6 +1268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         setState(() {
                           _paginaBannerAtual = index % totalImagens;
                         });
+                        _iniciarAutoPlayBanner();
                       }
                     },
                     itemCount: totalImagens == 0 ? 1 : 1000,
@@ -1350,7 +1398,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               Icons.chevron_right_rounded,
                               size: 24,
                             ),
-                            onPressed: () => _proximoSlideBanner(totalImagens),
+                            onPressed: () {
+                              _proximoSlideBanner(totalImagens);
+                              _iniciarAutoPlayBanner();
+                            },
                           ),
                         ),
                       ),
@@ -1373,7 +1424,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               Icons.chevron_left_rounded,
                               size: 24,
                             ),
-                            onPressed: _anteriorSlideBanner,
+                            onPressed: () {
+                              _anteriorSlideBanner();
+                              _iniciarAutoPlayBanner();
+                            },
                           ),
                         ),
                       ),
