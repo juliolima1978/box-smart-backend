@@ -49,14 +49,13 @@ class EnderecoCreate(BaseModel):
 # ==========================================
 class SecaoPromocionalBase(BaseModel):
     titulo: str
-    tipo: str  # Ex: 'grade_produtos', 'banner_secundario', 'carrossel'
+    tipo: str = "livre"
     ordem: Optional[int] = 0
     ativa: Optional[bool] = True
     banner_url: Optional[str] = None
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
-    produto_ids: Optional[List[int]] = [] # 🌟 IDs dos produtos escolhidos a dedo
     # Campos da Campanha Temática
     subtitulo: Optional[str] = None
     badge_texto: Optional[str] = None
@@ -67,7 +66,7 @@ class SecaoPromocionalBase(BaseModel):
     banner_topo_url: Optional[str] = None
     data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = []
-
+    
 class SecaoPromocionalCreate(SecaoPromocionalBase):
     pass
 
@@ -80,7 +79,6 @@ class SecaoPromocionalUpdate(BaseModel):
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
-    produto_ids: Optional[List[int]] = None
     # Campos da Campanha Temática
     subtitulo: Optional[str] = None
     badge_texto: Optional[str] = None
@@ -91,7 +89,7 @@ class SecaoPromocionalUpdate(BaseModel):
     banner_topo_url: Optional[str] = None
     data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = None
-
+    
 class SecaoPromocionalResponse(SecaoPromocionalBase):
     id: int
     class Config:

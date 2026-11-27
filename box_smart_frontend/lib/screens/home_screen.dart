@@ -610,11 +610,40 @@ class _HomeScreenState extends State<HomeScreen> {
           response.body.isNotEmpty &&
           response.body != 'null') {
         final decoded = await compute(json.decode, response.body);
+        List<dynamic> secoesCarregadas = [];
+
         if (decoded is List) {
-          return decoded;
+          secoesCarregadas = decoded;
         } else if (decoded is Map && decoded.containsKey('secoes')) {
-          return decoded['secoes'] ?? [];
+          secoesCarregadas = decoded['secoes'] ?? [];
         }
+
+        // Calcula o total de banners principais para iniciar o autoplay imediatamente
+        int qtdBanners = 0;
+        for (final sec in secoesCarregadas) {
+          if (sec is Map &&
+              (sec['tipo'] ?? '').toString().toLowerCase() ==
+                  'banner_principal') {
+            if (sec['itens'] is List && (sec['itens'] as List).isNotEmpty) {
+              qtdBanners = (sec['itens'] as List).length;
+            } else if (sec['banner_url'] != null &&
+                sec['banner_url'].toString().isNotEmpty) {
+              qtdBanners = 1;
+            }
+            break;
+          }
+        }
+
+        _totalBanners = qtdBanners;
+        if (_totalBanners > 1) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _iniciarAutoPlayBanner();
+            }
+          });
+        }
+
+        return secoesCarregadas;
       }
     } catch (e) {
       debugPrint('Erro na API da Home: $e');
@@ -622,7 +651,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return [];
   }
-
   @override
   Widget build(BuildContext context) {
     final barraCarrinho = _buildBarraCarrinhoFlutuante();
@@ -1879,63 +1907,79 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 14),
 
-                // Carrossel de produtos com bordas arredondadas sobre o fundo temático
+                // Carrossel horizontal contínuo com atualização sincronizada dos dots
                 SizedBox(
                   height: 310,
-                  child: PageView.builder(
-                    controller: PageController(viewportFraction: 0.52),
-                    padEnds: false,
-                    itemCount: produtosSecao.length,
-                    onPageChanged: (index) {
-                      setState(() {
-                        _paginasSecoes[secaoKey] = index;
-                      });
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification is ScrollUpdateNotification &&
+                          notification.metrics.maxScrollExtent > 0) {
+                        const double larguraItem = 187.0; // 175 (card) + 12 (margin)
+                        final int novoIndice =
+                        (notification.metrics.pixels / larguraItem)
+                            .round()
+                            .clamp(0, produtosSecao.length - 1);
+
+                        if ((_paginasSecoes[secaoKey] ?? 0) != novoIndice) {
+                          setState(() {
+                            _paginasSecoes[secaoKey] = novoIndice;
+                          });
+                        }
+                      }
+                      return false;
                     },
-                    itemBuilder: (context, index) {
-                      final prod = produtosSecao[index];
-                      return Container(
-                        margin: EdgeInsets.only(
-                          left: index == 0 ? 16 : 6,
-                          right: 6,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: ProdutoCard(
-                            produto: prod,
-                            carrinho: _carrinho,
-                            favoritosIds: _favoritosIds,
-                            produtosListaGlobal: _produtosBackend,
-                            onCarrinhoAlterado: () {
-                              setState(() {});
-                              _salvarCarrinhoLocal();
-                            },
-                            onToggleFavorito: (produtoId) {
-                              _toggleFavorito(produtoId);
-                            },
-                            onTapDetalhes: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ProdutoDetalheScreen(
-                                    clienteId: widget.clienteId,
-                                    token: widget.token,
-                                    favoritosIds: _favoritosIds,
-                                    produto: prod,
-                                    carrinho: _carrinho,
-                                    produtosListaGlobal: _produtosBackend,
-                                  ),
-                                ),
-                              ).then((_) {
-                                if (mounted) {
-                                  setState(() {});
-                                  _salvarCarrinhoLocal();
-                                }
-                              });
-                            },
+                    child: ListView.builder(
+                      key: PageStorageKey('carrossel_$secaoKey'),
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: produtosSecao.length,
+                      itemBuilder: (context, index) {
+                        final prod = produtosSecao[index];
+                        return Container(
+                          width: 175,
+                          margin: EdgeInsets.only(
+                            right: index == produtosSecao.length - 1 ? 0 : 12,
                           ),
-                        ),
-                      );
-                    },
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: ProdutoCard(
+                              produto: prod,
+                              carrinho: _carrinho,
+                              favoritosIds: _favoritosIds,
+                              produtosListaGlobal: _produtosBackend,
+                              onCarrinhoAlterado: () {
+                                setState(() {});
+                                _salvarCarrinhoLocal();
+                              },
+                              onToggleFavorito: (produtoId) {
+                                _toggleFavorito(produtoId);
+                              },
+                              onTapDetalhes: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => ProdutoDetalheScreen(
+                                      clienteId: widget.clienteId,
+                                      token: widget.token,
+                                      favoritosIds: _favoritosIds,
+                                      produto: prod,
+                                      carrinho: _carrinho,
+                                      produtosListaGlobal: _produtosBackend,
+                                    ),
+                                  ),
+                                ).then((_) {
+                                  if (mounted) {
+                                    setState(() {});
+                                    _salvarCarrinhoLocal();
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
 

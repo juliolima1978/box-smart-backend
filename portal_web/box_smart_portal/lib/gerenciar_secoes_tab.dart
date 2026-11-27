@@ -984,7 +984,11 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     required String texto,
   }) {
     setState(() {
-      if (tituloCtrl.text.trim().isEmpty) {
+      if (tituloCtrl.text.trim().isEmpty ||
+          tituloCtrl.text == 'BLACK FRIDAY TESCAROLLO' ||
+          tituloCtrl.text == 'ESPECIAL DE NATAL' ||
+          tituloCtrl.text == 'FIM DE SEMANA DO CHURRASCO' ||
+          tituloCtrl.text == 'QUARTA VERDE HORTIFRÚTI') {
         tituloCtrl.text = tituloPadrao;
       }
       subtituloCtrl.text = subtituloPadrao;
