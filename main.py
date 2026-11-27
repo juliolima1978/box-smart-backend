@@ -1522,22 +1522,29 @@ def listar_secoes_admin(db: Session = Depends(get_db)):
 @app.post("/admin/secoes", status_code=201)
 def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
     try:
-        dados_dict = (
-            dados.model_dump(exclude_unset=True)
-            if hasattr(dados, "model_dump")
-            else dados.dict(exclude_unset=True)
+        nova_secao = models.SecaoPromocional(
+            titulo=dados.titulo,
+            tipo=dados.tipo,
+            ordem=dados.ordem,
+            ativa=dados.ativa,
+            banner_url=dados.banner_url,
+            categoria_id=dados.categoria_id,
+            acao_tipo=dados.acao_tipo,
+            acao_valor=dados.acao_valor,
+            subtitulo=dados.subtitulo,
+            badge_texto=dados.badge_texto,
+            cor_fundo=dados.cor_fundo,
+            cor_fundo_secundaria=dados.cor_fundo_secundaria,
+            cor_destaque=dados.cor_destaque,
+            cor_texto=dados.cor_texto,
+            banner_topo_url=dados.banner_topo_url,
+            data_fim=dados.data_fim,
         )
-        produto_ids = dados_dict.pop("produto_ids", []) or []
 
-        nova_secao = models.SecaoPromocional()
-        for chave, valor in dados_dict.items():
-            if hasattr(nova_secao, chave):
-                setattr(nova_secao, chave, valor)
-
-        if produto_ids:
+        if dados.produto_ids:
             produtos_encontrados = (
                 db.query(models.Produto)
-                .filter(models.Produto.id.in_(produto_ids))
+                .filter(models.Produto.id.in_(dados.produto_ids))
                 .all()
             )
             nova_secao.produtos = produtos_encontrados
@@ -1560,27 +1567,26 @@ def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = 
     )
     if not secao:
         raise HTTPException(status_code=404, detail="Seção não encontrada.")
-    
-    # Compatível tanto com Pydantic v1 (.dict) quanto v2 (.model_dump)
-    dados_atualizados = (
-        dados.model_dump(exclude_unset=True)
-        if hasattr(dados, "model_dump")
-        else dados.dict(exclude_unset=True)
-    )
-    produto_ids = dados_atualizados.pop("produto_ids", None)
 
-    for chave, valor in dados_atualizados.items():
-        if hasattr(secao, chave):
-            setattr(secao, chave, valor)
+    campos = [
+        "titulo", "tipo", "ordem", "ativa", "banner_url", "categoria_id",
+        "acao_tipo", "acao_valor", "subtitulo", "badge_texto", "cor_fundo",
+        "cor_fundo_secundaria", "cor_destaque", "cor_texto",
+        "banner_topo_url", "data_fim"
+    ]
+    for campo in campos:
+        valor = getattr(dados, campo, None)
+        if valor is not None:
+            setattr(secao, campo, valor)
 
-    if produto_ids is not None:
+    if dados.produto_ids is not None:
         produtos_encontrados = (
             db.query(models.Produto)
-            .filter(models.Produto.id.in_(produto_ids))
+            .filter(models.Produto.id.in_(dados.produto_ids))
             .all()
         )
         secao.produtos = produtos_encontrados
-        
+
     db.commit()
     db.refresh(secao)
     return {"mensagem": "Seção atualizada com sucesso!"}
