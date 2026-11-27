@@ -85,6 +85,28 @@ load_dotenv()
 # 1. Inicialização do Banco de Dados PostgreSQL
 models.Base.metadata.create_all(bind=engine)
 
+def _atualizar_colunas_secoes():
+    colunas = [
+        ("subtitulo", "VARCHAR(255)"),
+        ("badge_texto", "VARCHAR(60)"),
+        ("cor_fundo", "VARCHAR(20)"),
+        ("cor_fundo_secundaria", "VARCHAR(20)"),
+        ("cor_destaque", "VARCHAR(20)"),
+        ("cor_texto", "VARCHAR(20)"),
+        ("banner_topo_url", "TEXT"),
+        ("data_fim", "TIMESTAMP"),
+    ]
+    with engine.begin() as conn:
+        for col, tipo in colunas:
+            try:
+                conn.execute(
+                    text(f"ALTER TABLE secoes_promocionais ADD COLUMN IF NOT EXISTS {col} {tipo}")
+                )
+            except Exception as e:
+                print(f"Aviso ao criar coluna {col}: {e}")
+
+_atualizar_colunas_secoes()
+
 try:
     with engine.connect() as connection:
         connection.execute(text("ALTER TABLE clientes ADD COLUMN IF NOT EXISTS fcm_token VARCHAR;"))
