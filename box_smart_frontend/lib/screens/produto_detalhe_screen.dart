@@ -26,28 +26,28 @@ class ProdutoDetalheScreen extends StatefulWidget {
 }
 
 class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
+  final String baseUrl = "https://box-smart-backend.onrender.com";
+
   // 1. O produto recebido via navegação (widget.produto) tem prioridade sobre a lista global
   Map<String, dynamic> get _produtoCompleto {
     final Map<String, dynamic> prodMap = {};
 
     if (widget.produtosListaGlobal.isNotEmpty) {
-      final idBusca = widget.produto['id']?.toString() ?? widget.produto['codigo']?.toString();
+      final idBusca =
+          widget.produto['id']?.toString() ??
+              widget.produto['codigo']?.toString();
       if (idBusca != null) {
-        final completo = widget.produtosListaGlobal.firstWhere(
-              (p) {
-            if (p is! Map) return false;
-            final idGlobal = p['id']?.toString() ?? p['codigo']?.toString();
-            return idGlobal == idBusca;
-          },
-          orElse: () => null,
-        );
+        final completo = widget.produtosListaGlobal.firstWhere((p) {
+          if (p is! Map) return false;
+          final idGlobal = p['id']?.toString() ?? p['codigo']?.toString();
+          return idGlobal == idBusca;
+        }, orElse: () => null);
         if (completo != null && completo is Map<String, dynamic>) {
           prodMap.addAll(completo);
         }
       }
     }
 
-    // Sobrescreve com os dados do produto recebido diretamente na navegação (dados mais recentes)
     prodMap.addAll(Map<String, dynamic>.from(widget.produto));
     return prodMap;
   }
@@ -55,19 +55,34 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
   int get _produtoId {
     final prod = _produtoCompleto;
     final dynamic rawId = prod['id'] ?? prod['codigo'];
-    return int.tryParse(rawId.toString()) ?? (rawId is int ? rawId : widget.produto.hashCode);
+    return int.tryParse(rawId.toString()) ??
+        (rawId is int ? rawId : widget.produto.hashCode);
   }
 
   // 2. Detecção de peso variável
   bool get _eVariavelPorPeso {
     final prod = _produtoCompleto;
     final String nome = (prod['nome'] ?? '').toString().toLowerCase();
-    final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '').toString().trim().toLowerCase();
+    final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
 
-    final dynamic varPeso = prod['variavel_por_peso'] ?? prod['peso_variavel'] ?? prod['fracionado'] ?? prod['pesavel'];
-    if (varPeso == true || varPeso == 1 || varPeso.toString().toLowerCase() == 'true') return true;
+    final dynamic varPeso =
+        prod['variavel_por_peso'] ??
+            prod['peso_variavel'] ??
+            prod['fracionado'] ??
+            prod['pesavel'];
+    if (varPeso == true ||
+        varPeso == 1 ||
+        varPeso.toString().toLowerCase() == 'true') {
+      return true;
+    }
 
-    if (['kg', 'quilo', 'quilos', 'g', 'gramas'].contains(un) || un.startsWith('kg')) return true;
+    if (['kg', 'quilo', 'quilos', 'g', 'gramas'].contains(un) ||
+        un.startsWith('kg')) {
+      return true;
+    }
 
     return nome.contains('patinho') ||
         nome.contains('alcatra') ||
@@ -78,7 +93,60 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
         nome.contains('queijo') ||
         nome.contains('presunto') ||
         nome.contains('banana') ||
+        nome.contains('maçã') ||
+        nome.contains('maca') ||
+        nome.contains('laranja') ||
+        nome.contains('tomate') ||
+        nome.contains('batata') ||
+        nome.contains('cebola') ||
+        nome.contains('mamão') ||
+        nome.contains('mamao') ||
+        nome.contains('manga') ||
+        nome.contains('limão') ||
+        nome.contains('limao') ||
+        nome.contains('francês') ||
+        nome.contains('abacate') ||
+        nome.contains('goiaba') ||
+        nome.contains('pera') ||
+        nome.contains('pêra') ||
+        nome.contains('cenoura') ||
+        nome.contains('chuchu') ||
+        nome.contains('pimentão') ||
+        nome.contains('pimentao') ||
         nome.contains('kg');
+  }
+
+  /// Peso médio unitário em gramas para hortifrúti vendido por unidade
+  int? get _pesoMedioUnitarioGramas {
+    if (!_eVariavelPorPeso) return null;
+    final prod = _produtoCompleto;
+
+    final dynamic pesoDb =
+        prod['peso_medio_gramas'] ?? prod['peso_unitario_gramas'];
+    if (pesoDb != null) {
+      final int? parsed = int.tryParse(pesoDb.toString());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase();
+    if (nome.contains('banana')) return 150;
+    if (nome.contains('goiaba')) return 350;
+    if (nome.contains('francês')) return 50;
+    if (nome.contains('maçã') || nome.contains('maca')) return 180;
+    if (nome.contains('laranja')) return 200;
+    if (nome.contains('tomate')) return 150;
+    if (nome.contains('batata')) return 180;
+    if (nome.contains('cebola')) return 160;
+    if (nome.contains('limão') || nome.contains('limao')) return 100;
+    if (nome.contains('manga')) return 350;
+    if (nome.contains('mamão') || nome.contains('mamao')) return 600;
+    if (nome.contains('abacate')) return 450;
+    if (nome.contains('pera') || nome.contains('pêra')) return 180;
+    if (nome.contains('cenoura')) return 150;
+    if (nome.contains('chuchu')) return 250;
+    if (nome.contains('pimentão') || nome.contains('pimentao')) return 160;
+
+    return null;
   }
 
   int get _quantidadeNoCarrinho => widget.carrinho[_produtoId] ?? 0;
@@ -93,7 +161,120 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     });
   }
 
-  // 3. Modal de seleção customizada de peso
+  Widget _buildIconeInfoDart({double tamanho = 18}) {
+    return Container(
+      width: tamanho,
+      height: tamanho,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.primaria, width: 1.5),
+      ),
+      child: Text(
+        'i',
+        style: TextStyle(
+          fontSize: tamanho * 0.62,
+          fontWeight: FontWeight.w900,
+          color: AppColors.primaria,
+          height: 1.0,
+        ),
+      ),
+    );
+  }
+
+  void _mostrarExplicacaoPesoMedio({
+    required String nomeProduto,
+    required int pesoMedioGramas,
+    required double precoKg,
+    required double precoUnidadeEstimado,
+  }) {
+    final String precoKgFmt = precoKg.toStringAsFixed(2).replaceAll('.', ',');
+    final String precoUnFmt =
+    precoUnidadeEstimado.toStringAsFixed(2).replaceAll('.', ',');
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              _buildIconeInfoDart(tamanho: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Cálculo por Peso Médio',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                nomeProduto,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Este item é comercializado por quilo (R\$ $precoKgFmt/kg). Para facilitar a sua compra por unidade, calculamos o valor estimado de R\$ $precoUnFmt considerando um peso médio de ${pesoMedioGramas}g por unidade.',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Colors.black87,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.shade300),
+                ),
+                child: const Text(
+                  'Como o peso natural de frutas e legumes varia na pesagem da balança, o valor final ou a quantidade de unidades separadas poderá sofrer pequeno ajuste no pedido.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.black87,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaria,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'Entendi',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // 3. Modal de seleção customizada de peso (para itens vendidos em kg)
   void _abrirModalPeso() {
     final prod = _produtoCompleto;
     int gramasAtuais = _quantidadeNoCarrinho > 0 ? _quantidadeNoCarrinho : 250;
@@ -107,7 +288,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       context: context,
       builder: (modalContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Row(
             children: [
               const Icon(Icons.scale_rounded, color: AppColors.primaria),
@@ -115,7 +298,10 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
               Expanded(
                 child: Text(
                   'Selecionar Peso: ${prod['nome'] ?? ''}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -136,7 +322,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: pesoController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Peso (ex: 0,500 para 500g)',
                       border: OutlineInputBorder(),
@@ -147,7 +335,11 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                   const SizedBox(height: 14),
                   const Text(
                     'Sugestões rápidas:',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -167,22 +359,35 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(modalContext),
-              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(color: Colors.grey),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaria,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               onPressed: () {
-                final double? pesoKg = double.tryParse(pesoController.text.replaceAll(',', '.'));
+                final double? pesoKg = double.tryParse(
+                  pesoController.text.replaceAll(',', '.'),
+                );
                 if (pesoKg == null || pesoKg <= 0) return;
 
                 final int gramas = (pesoKg * 1000).round();
                 _alterarQuantidade(gramas);
                 Navigator.pop(modalContext);
               },
-              child: const Text('Confirmar Peso', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Confirmar Peso',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         );
@@ -191,28 +396,35 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
   }
 
   Widget _buildQuemViuTambemViu() {
-    final recomendacoes = widget.produtosListaGlobal.where((p) {
+    final recomendacoes = widget.produtosListaGlobal
+        .where((p) {
       if (p is! Map) return false;
 
       final idStr = p['id']?.toString() ?? p['codigo']?.toString();
-      if (idStr == _produtoId.toString()) return false; // Não mostra o próprio produto
+      if (idStr == _produtoId.toString()) return false;
 
-      // --- FILTRO DE IMAGEM E ESTOQUE APLICADO NAS RECOMENDAÇÕES ---
-      final String imgUrl = p['imagem_url']?.toString().toLowerCase() ?? '';
-      if (imgUrl.contains('seu-storage.com.br') || imgUrl.contains('seustorage')) {
+      final String imgUrl =
+          p['imagem_url']?.toString().toLowerCase() ?? '';
+      if (imgUrl.contains('seu-storage.com.br') ||
+          imgUrl.contains('seustorage')) {
         return false;
       }
 
-      final dynamic rawEstoque = p['estoque'] ?? p['qtd_estoque'] ?? p['quantidade_estoque'];
+      final dynamic rawEstoque =
+          p['estoque'] ?? p['qtd_estoque'] ?? p['quantidade_estoque'];
       if (rawEstoque != null) {
-        final double? estoqueNum = double.tryParse(rawEstoque.toString().replaceAll(',', '.'));
+        final double? estoqueNum = double.tryParse(
+          rawEstoque.toString().replaceAll(',', '.'),
+        );
         if (estoqueNum != null && estoqueNum <= 0) {
           return false;
         }
       }
 
       return true;
-    }).take(10).toList();
+    })
+        .take(10)
+        .toList();
 
     if (recomendacoes.isEmpty) return const SizedBox.shrink();
 
@@ -282,7 +494,11 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     );
   }
 
-  Widget _botaoSugestao(String texto, double pesoKg, TextEditingController controller) {
+  Widget _botaoSugestao(
+      String texto,
+      double pesoKg,
+      TextEditingController controller,
+      ) {
     return InkWell(
       onTap: () {
         controller.text = pesoKg.toStringAsFixed(3).replaceAll('.', ',');
@@ -296,7 +512,11 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
         ),
         child: Text(
           texto,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
         ),
       ),
     );
@@ -306,27 +526,52 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
   Widget build(BuildContext context) {
     final prod = _produtoCompleto;
     final bool pesavel = _eVariavelPorPeso;
+    final int? pesoMedioGramas = _pesoMedioUnitarioGramas;
+    final bool vendaPorUnidadeEstimada = pesavel && pesoMedioGramas != null;
 
-    // 🎯 Captura inteligente de Preço Normal vs Preço Clube
-    final double precoNormal = double.tryParse(prod['preco'].toString().replaceAll(',', '.')) ?? 0.0;
+    // Captura inteligente de Preço Normal vs Preço Clube
+    final double precoNormal =
+        double.tryParse(prod['preco'].toString().replaceAll(',', '.')) ?? 0.0;
     final dynamic precoClubeRaw = prod['preco_clube'];
-    final bool temPrecoClube = precoClubeRaw != null;
-    final double precoClube = temPrecoClube
-        ? (double.tryParse(precoClubeRaw.toString().replaceAll(',', '.')) ?? 0.0)
+    final double precoClube = precoClubeRaw != null
+        ? (double.tryParse(precoClubeRaw.toString().replaceAll(',', '.')) ??
+        0.0)
         : 0.0;
+    final bool temPrecoClube = precoClube > 0 && precoClube < precoNormal;
+
+    // Cálculos unitários para hortifrúti
+    final double fatorUnidade = vendaPorUnidadeEstimada
+        ? (pesoMedioGramas / 1000.0)
+        : 1.0;
+    final double precoNormalExibido = precoNormal * fatorUnidade;
+    final double precoClubeExibido = precoClube * fatorUnidade;
+    final double precoKgReferencia = temPrecoClube ? precoClube : precoNormal;
+    final double precoUnidadeReferencia = temPrecoClube
+        ? precoClubeExibido
+        : precoNormalExibido;
+
+    final int unidadesNoCarrinho = vendaPorUnidadeEstimada
+        ? (_quantidadeNoCarrinho / pesoMedioGramas).round()
+        : _quantidadeNoCarrinho;
 
     final bool eFavorito = widget.favoritosIds.contains(_produtoId);
+    final String nomeProduto = prod['nome'] ?? '';
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(prod['nome'] ?? 'Detalhes do Produto', style: const TextStyle(fontSize: 16)),
+        title: Text(
+          nomeProduto.isNotEmpty ? nomeProduto : 'Detalhes do Produto',
+          style: const TextStyle(fontSize: 16),
+        ),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0.5,
         actions: [
           IconButton(
             icon: Icon(
-              eFavorito ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              eFavorito
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_border_rounded,
               color: eFavorito ? Colors.red : Colors.grey,
             ),
             onPressed: () async {
@@ -340,7 +585,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
 
               try {
                 await http.post(
-                  Uri.parse('http://192.168.15.175:8000/clientes/${widget.clienteId}/favoritos/$_produtoId'),
+                  Uri.parse(
+                    '$baseUrl/clientes/${widget.clienteId}/favoritos/$_produtoId',
+                  ),
                   headers: {
                     'Content-Type': 'application/json',
                     'Authorization': 'Bearer ${widget.token}',
@@ -363,9 +610,15 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
               width: double.infinity,
               color: Colors.white,
               padding: const EdgeInsets.all(16),
-              child: prod['imagem_url'] != null && prod['imagem_url'].toString().startsWith('http')
+              child:
+              prod['imagem_url'] != null &&
+                  prod['imagem_url'].toString().startsWith('http')
                   ? Image.network(prod['imagem_url'], fit: BoxFit.contain)
-                  : const Icon(Icons.shopping_bag, size: 100, color: Colors.grey),
+                  : const Icon(
+                Icons.shopping_bag,
+                size: 100,
+                color: Colors.grey,
+              ),
             ),
             const Divider(height: 1),
 
@@ -375,20 +628,24 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    prod['nome'] ?? '',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
+                    nomeProduto,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
                   ),
                   const SizedBox(height: 8),
 
-                  // 🌟 EXIBIÇÃO INTELIGENTE DE PREÇO (NORMAL VS CLUBE) NOS DETALHES
+                  // EXIBIÇÃO INTELIGENTE DE PREÇO (NORMAL VS CLUBE / UNIDADE VS KG)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (temPrecoClube && precoClube > 0) ...[
+                      if (temPrecoClube) ...[
                         Row(
                           children: [
                             Text(
-                              'R\$ ${precoNormal.toStringAsFixed(2).replaceAll('.', ',')}',
+                              'R\$ ${precoNormalExibido.toStringAsFixed(2).replaceAll('.', ',')}',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: Colors.grey,
@@ -398,7 +655,10 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFEF3C7),
                                 borderRadius: BorderRadius.circular(4),
@@ -419,32 +679,92 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                       Row(
                         children: [
                           Text(
-                            'R\$ ${(temPrecoClube && precoClube > 0 ? precoClube : precoNormal).toStringAsFixed(2).replaceAll('.', ',')}',
+                            'R\$ ${(temPrecoClube ? precoClubeExibido : precoNormalExibido).toStringAsFixed(2).replaceAll('.', ',')}',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w900,
-                              color: temPrecoClube && precoClube > 0 ? const Color(0xFFD97706) : AppColors.primaria,
+                              color: temPrecoClube
+                                  ? const Color(0xFFD97706)
+                                  : AppColors.primaria,
                             ),
                           ),
                           Text(
-                            '/${pesavel ? 'kg' : (prod['unidade'] ?? 'un')}',
-                            style: const TextStyle(fontSize: 14, color: Colors.grey),
+                            vendaPorUnidadeEstimada
+                                ? ' /un'
+                                : '/${pesavel ? 'kg' : (prod['unidade'] ?? 'un')}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey,
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
 
-                  if (pesavel) ...[
-                    const SizedBox(height: 4),
+                  // AVISO EXPLICATIVO (UNIDADE COM PESO MÉDIO OU PESÁVEL EM KG)
+                  if (vendaPorUnidadeEstimada) ...[
+                    const SizedBox(height: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => _mostrarExplicacaoPesoMedio(
+                        nomeProduto: nomeProduto,
+                        pesoMedioGramas: pesoMedioGramas,
+                        precoKg: precoKgReferencia,
+                        precoUnidadeEstimado: precoUnidadeReferencia,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.scale_outlined,
+                              size: 16,
+                              color: AppColors.primaria,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Peso médio: ${pesoMedioGramas}g · R\$ ${precoKgReferencia.toStringAsFixed(2).replaceAll('.', ',')}/kg',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _buildIconeInfoDart(tamanho: 18),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ] else if (pesavel) ...[
+                    const SizedBox(height: 6),
                     const Row(
                       children: [
-                        Icon(Icons.scale_outlined, size: 14, color: Colors.grey),
+                        Icon(
+                          Icons.scale_outlined,
+                          size: 14,
+                          color: Colors.grey,
+                        ),
                         SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             'Produto vendido por peso (incrementos de 250g), preço final pode variar',
-                            style: TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                              fontStyle: FontStyle.italic,
+                            ),
                             maxLines: 2,
                           ),
                         ),
@@ -459,7 +779,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    prod['descricao'] ?? prod['detalhes'] ?? 'Sem descrição disponível.',
+                    prod['descricao'] ??
+                        prod['detalhes'] ??
+                        'Sem descrição disponível.',
                     style: const TextStyle(fontSize: 13, color: Colors.black54),
                   ),
                 ],
@@ -480,7 +802,11 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10, offset: const Offset(0, -3)),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
           ],
         ),
         child: SafeArea(
@@ -497,9 +823,18 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.remove, size: 20, color: AppColors.primaria),
+                      icon: const Icon(
+                        Icons.remove,
+                        size: 20,
+                        color: AppColors.primaria,
+                      ),
                       onPressed: () {
-                        if (pesavel) {
+                        if (vendaPorUnidadeEstimada) {
+                          final int novasUn = unidadesNoCarrinho - 1;
+                          _alterarQuantidade(
+                            novasUn > 0 ? novasUn * pesoMedioGramas : 0,
+                          );
+                        } else if (pesavel) {
                           if (_quantidadeNoCarrinho > 250) {
                             _alterarQuantidade(_quantidadeNoCarrinho - 250);
                           } else {
@@ -515,24 +850,47 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                       },
                     ),
                     GestureDetector(
-                      onTap: pesavel ? _abrirModalPeso : null,
+                      onTap: (pesavel && !vendaPorUnidadeEstimada)
+                          ? _abrirModalPeso
+                          : null,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          _quantidadeNoCarrinho == 0
+                          vendaPorUnidadeEstimada
+                              ? '${unidadesNoCarrinho == 0 ? 1 : unidadesNoCarrinho} un'
+                              : (_quantidadeNoCarrinho == 0
                               ? (pesavel ? '0,250kg' : '1')
                               : (pesavel
                               ? '${(_quantidadeNoCarrinho / 1000.0).toStringAsFixed(3).replaceAll('.', ',')}kg'
-                              : '$_quantidadeNoCarrinho'),
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primaria),
+                              : '$_quantidadeNoCarrinho')),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaria,
+                          ),
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.add, size: 20, color: AppColors.primaria),
+                      icon: const Icon(
+                        Icons.add,
+                        size: 20,
+                        color: AppColors.primaria,
+                      ),
                       onPressed: () {
-                        if (pesavel) {
-                          _alterarQuantidade(_quantidadeNoCarrinho == 0 ? 250 : _quantidadeNoCarrinho + 250);
+                        if (vendaPorUnidadeEstimada) {
+                          final int novasUn =
+                              (unidadesNoCarrinho == 0
+                                  ? 1
+                                  : unidadesNoCarrinho) +
+                                  1;
+                          _alterarQuantidade(novasUn * pesoMedioGramas);
+                        } else if (pesavel) {
+                          _alterarQuantidade(
+                            _quantidadeNoCarrinho == 0
+                                ? 250
+                                : _quantidadeNoCarrinho + 250,
+                          );
                         } else {
                           _alterarQuantidade(_quantidadeNoCarrinho + 1);
                         }
@@ -550,25 +908,40 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaria,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       elevation: 0,
                     ),
                     onPressed: () {
                       if (_quantidadeNoCarrinho == 0) {
-                        _alterarQuantidade(pesavel ? 250 : 1);
+                        if (vendaPorUnidadeEstimada) {
+                          _alterarQuantidade(pesoMedioGramas);
+                        } else {
+                          _alterarQuantidade(pesavel ? 250 : 1);
+                        }
                       }
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('${prod['nome']} atualizado no carrinho!'),
+                          content: Text(
+                            '$nomeProduto atualizado no carrinho!',
+                          ),
                           duration: const Duration(seconds: 1),
                         ),
                       );
                     },
-                    icon: const Icon(Icons.shopping_cart_outlined, color: Colors.white),
-                    label: Text(
-                      _quantidadeNoCarrinho > 0 ? 'No Carrinho' : 'Adicionar',
-                      style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.bold),
+                    icon: const Icon(
+                      Icons.shopping_cart_outlined,
+                      color: Colors.white,
+                    ),
+                    label: const Text(
+                      'Adicionar',
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),

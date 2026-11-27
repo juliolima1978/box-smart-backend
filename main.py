@@ -44,6 +44,30 @@ try:
     from websac_client import WebSacIntegration
 except ImportError:
     WebSacIntegration = None
+    
+    
+
+# ==========================================
+# 🌟 CRIAÇÃO AUTOMÁTICA DE TABELA
+# ==========================================
+
+def garantir_colunas_campanha_tematica(engine):
+    colunas = [
+        ("subtitulo", "VARCHAR(255)"),
+        ("badge_texto", "VARCHAR(60)"),
+        ("cor_fundo", "VARCHAR(20)"),
+        ("cor_fundo_secundaria", "VARCHAR(20)"),
+        ("cor_destaque", "VARCHAR(20)"),
+        ("cor_texto", "VARCHAR(20)"),
+        ("banner_topo_url", "TEXT"),
+        ("data_fim", "TIMESTAMP"),
+    ]
+    with engine.begin() as conn:
+        for nome_col, tipo_col in colunas:
+            try:
+                conn.execute(text(f"ALTER TABLE secoes_promocionais ADD COLUMN IF NOT EXISTS {nome_col} {tipo_col}"))
+            except Exception:
+                pass
 
 # ==========================================
 # 🌟 CONFIGURAÇÕES DE FUSO HORÁRIO E DATA
@@ -1427,11 +1451,22 @@ def deletar_subcategoria(subcategoria_id: int, db: Session = Depends(get_db)):
 @app.get("/admin/secoes/")
 @app.get("/admin/secoes")
 def listar_secoes_admin(db: Session = Depends(get_db)):
-    secoes = db.query(models.SecaoPromocional).all()
+    secoes = (
+        db.query(models.SecaoPromocional)
+        .order_by(models.SecaoPromocional.ordem.asc())
+        .all()
+    )
     resultado = []
     for s in secoes:
         prods = getattr(s, 'produtos', []) or []
         prod_ids = [p.id for p in prods]
+        data_fim_val = getattr(s, 'data_fim', None)
+        data_fim_iso = (
+            data_fim_val.isoformat()
+            if hasattr(data_fim_val, 'isoformat')
+            else (str(data_fim_val) if data_fim_val else None)
+        )
+
         resultado.append({
             "id": s.id,
             "titulo": s.titulo,
@@ -1442,6 +1477,14 @@ def listar_secoes_admin(db: Session = Depends(get_db)):
             "categoria_id": getattr(s, 'categoria_id', None),
             "acao_tipo": getattr(s, 'acao_tipo', None),
             "acao_valor": getattr(s, 'acao_valor', None),
+            "subtitulo": getattr(s, 'subtitulo', None),
+            "badge_texto": getattr(s, 'badge_texto', None),
+            "cor_fundo": getattr(s, 'cor_fundo', None),
+            "cor_fundo_secundaria": getattr(s, 'cor_fundo_secundaria', None),
+            "cor_destaque": getattr(s, 'cor_destaque', None),
+            "cor_texto": getattr(s, 'cor_texto', None),
+            "banner_topo_url": getattr(s, 'banner_topo_url', None),
+            "data_fim": data_fim_iso,
             "produto_ids": prod_ids,
             "produtos": [
                 {
@@ -1465,10 +1508,22 @@ def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
         categoria_id=dados.categoria_id,
         acao_tipo=dados.acao_tipo,
         acao_valor=dados.acao_valor,
+        subtitulo=dados.subtitulo,
+        badge_texto=dados.badge_texto,
+        cor_fundo=dados.cor_fundo,
+        cor_fundo_secundaria=dados.cor_fundo_secundaria,
+        cor_destaque=dados.cor_destaque,
+        cor_texto=dados.cor_texto,
+        banner_topo_url=dados.banner_topo_url,
+        data_fim=dados.data_fim,
     )
     
     if dados.produto_ids:
-        produtos_encontrados = db.query(models.Produto).filter(models.Produto.id.in_(dados.produto_ids)).all()
+        produtos_encontrados = (
+            db.query(models.Produto)
+            .filter(models.Produto.id.in_(dados.produto_ids))
+            .all()
+        )
         nova_secao.produtos = produtos_encontrados
 
     db.add(nova_secao)
@@ -1479,18 +1534,32 @@ def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
 @app.put("/admin/secoes/{secao_id}")
 @app.put("/admin/secoes/{secao_id}/")
 def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = Depends(get_db)):
-    secao = db.query(models.SecaoPromocional).filter(models.SecaoPromocional.id == secao_id).first()
+    secao = (
+        db.query(models.SecaoPromocional)
+        .filter(models.SecaoPromocional.id == secao_id)
+        .first()
+    )
     if not secao:
         raise HTTPException(status_code=404, detail="Seção não encontrada.")
     
-    dados_atualizados = dados.dict(exclude_unset=True)
+    # Compatível tanto com Pydantic v1 (.dict) quanto v2 (.model_dump)
+    dados_atualizados = (
+        dados.model_dump(exclude_unset=True)
+        if hasattr(dados, "model_dump")
+        else dados.dict(exclude_unset=True)
+    )
     produto_ids = dados_atualizados.pop("produto_ids", None)
 
     for chave, valor in dados_atualizados.items():
-        setattr(secao, chave, valor)
+        if hasattr(secao, chave):
+            setattr(secao, chave, valor)
 
     if produto_ids is not None:
-        produtos_encontrados = db.query(models.Produto).filter(models.Produto.id.in_(produto_ids)).all()
+        produtos_encontrados = (
+            db.query(models.Produto)
+            .filter(models.Produto.id.in_(produto_ids))
+            .all()
+        )
         secao.produtos = produtos_encontrados
         
     db.commit()
@@ -1500,7 +1569,11 @@ def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = 
 @app.delete("/admin/secoes/{secao_id}", status_code=204)
 @app.delete("/admin/secoes/{secao_id}/", status_code=204)
 def deletar_secao(secao_id: int, db: Session = Depends(get_db)):
-    secao = db.query(models.SecaoPromocional).filter(models.SecaoPromocional.id == secao_id).first()
+    secao = (
+        db.query(models.SecaoPromocional)
+        .filter(models.SecaoPromocional.id == secao_id)
+        .first()
+    )
     if not secao:
         raise HTTPException(status_code=404, detail="Seção não encontrada no banco de dados.")
     
@@ -1664,6 +1737,19 @@ def obter_home(db: Session = Depends(get_db)):
             "produtos": []
         })
 
+    def serializar_produto(p):
+        return {
+            "id": p.id,
+            "nome": p.nome,
+            "preco": float(p.preco),
+            "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
+            "imagem_url": getattr(p, 'imagem_url', None),
+            "unidade": getattr(p, 'unidade', 'un') or 'un',
+            "estoque": getattr(p, 'estoque', 50),
+            "destaque": getattr(p, 'destaque', False),
+            "mais_vendido": getattr(p, 'mais_vendido', False),
+        }
+
     for s in secoes:
         tipo_lower = (s.tipo or '').lower()
 
@@ -1690,39 +1776,23 @@ def obter_home(db: Session = Depends(get_db)):
 
         produtos_payload = []
 
+        # 1. Prioridade: Produtos escolhidos manualmente para a seção/campanha no painel
         if s.produtos and len(s.produtos) > 0:
             produtos_payload = [
-                {
-                    "id": p.id,
-                    "nome": p.nome,
-                    "preco": float(p.preco),
-                    "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
-                    "imagem_url": getattr(p, 'imagem_url', None),
-                    "unidade": getattr(p, 'unidade', 'un') or 'un',
-                    "estoque": getattr(p, 'estoque', 50),
-                }
+                serializar_produto(p)
                 for p in s.produtos if getattr(p, 'ativo', True)
             ]
 
+        # 2. Seção por categoria
         elif tipo_lower in ['livre', 'curadoria', 'padrao', 'grade_produtos'] and getattr(s, 'categoria_id', None):
             produtos_cat = db.query(models.Produto).filter(
                 models.Produto.categoria_id == s.categoria_id,
                 models.Produto.ativo == True
             ).all()
-            produtos_payload = [
-                {
-                    "id": p.id,
-                    "nome": p.nome,
-                    "preco": float(p.preco),
-                    "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
-                    "imagem_url": getattr(p, 'imagem_url', None),
-                    "unidade": getattr(p, 'unidade', 'un') or 'un',
-                    "estoque": getattr(p, 'estoque', 50),
-                }
-                for p in produtos_cat
-            ]
+            produtos_payload = [serializar_produto(p) for p in produtos_cat]
 
-        elif tipo_lower in ['ofertas_clube', 'clube_prime', 'ofertas']:
+        # 3. Seção temática (Black Friday, Natal, etc.) sem seleção manual -> busca ofertas/clube
+        elif tipo_lower in ['campanha_tematica', 'black_friday', 'ofertas_clube', 'clube_prime', 'ofertas']:
             query_clube = db.query(models.Produto).filter(
                 models.Produto.ativo == True,
                 models.Produto.preco_clube.isnot(None)
@@ -1730,20 +1800,10 @@ def obter_home(db: Session = Depends(get_db)):
             if getattr(s, 'categoria_id', None):
                 query_clube = query_clube.filter(models.Produto.categoria_id == s.categoria_id)
             
-            prods_clube = query_clube.limit(12).all()
-            produtos_payload = [
-                {
-                    "id": p.id,
-                    "nome": p.nome,
-                    "preco": float(p.preco),
-                    "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
-                    "imagem_url": getattr(p, 'imagem_url', None),
-                    "unidade": getattr(p, 'unidade', 'un') or 'un',
-                    "estoque": getattr(p, 'estoque', 50),
-                }
-                for p in prods_clube
-            ]
+            prods_clube = query_clube.limit(15).all()
+            produtos_payload = [serializar_produto(p) for p in prods_clube]
 
+        # 4. Destaques / Mais vendidos
         elif tipo_lower in ['destaques', 'mais_vendidos']:
             query_dest = db.query(models.Produto).filter(
                 models.Produto.ativo == True,
@@ -1753,39 +1813,28 @@ def obter_home(db: Session = Depends(get_db)):
                 query_dest = query_dest.filter(models.Produto.categoria_id == s.categoria_id)
             
             prods_dest = query_dest.limit(12).all()
-            produtos_payload = [
-                {
-                    "id": p.id,
-                    "nome": p.nome,
-                    "preco": float(p.preco),
-                    "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
-                    "imagem_url": getattr(p, 'imagem_url', None),
-                    "unidade": getattr(p, 'unidade', 'un') or 'un',
-                    "estoque": getattr(p, 'estoque', 50),
-                }
-                for p in prods_dest
-            ]
+            produtos_payload = [serializar_produto(p) for p in prods_dest]
 
         else:
             prods_fb = db.query(models.Produto).filter(models.Produto.ativo == True).limit(12).all()
-            produtos_payload = [
-                {
-                    "id": p.id,
-                    "nome": p.nome,
-                    "preco": float(p.preco),
-                    "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
-                    "imagem_url": getattr(p, 'imagem_url', None),
-                    "unidade": getattr(p, 'unidade', 'un') or 'un',
-                    "estoque": getattr(p, 'estoque', 50),
-                }
-                for p in prods_fb
-            ]
+            produtos_payload = [serializar_produto(p) for p in prods_fb]
+
+        data_fim_val = getattr(s, 'data_fim', None)
+        data_fim_iso = data_fim_val.isoformat() if hasattr(data_fim_val, 'isoformat') else (str(data_fim_val) if data_fim_val else None)
 
         resultado.append({
             "id": s.id,
             "titulo": s.titulo,
+            "subtitulo": getattr(s, 'subtitulo', None),
+            "badge_texto": getattr(s, 'badge_texto', None),
             "tipo": s.tipo,
             "ordem": getattr(s, 'ordem', 0),
+            "cor_fundo": getattr(s, 'cor_fundo', None),
+            "cor_fundo_secundaria": getattr(s, 'cor_fundo_secundaria', None),
+            "cor_destaque": getattr(s, 'cor_destaque', None),
+            "cor_texto": getattr(s, 'cor_texto', None),
+            "banner_topo_url": getattr(s, 'banner_topo_url', None),
+            "data_fim": data_fim_iso,
             "produtos": produtos_payload
         })
 

@@ -75,9 +75,17 @@ class SecaoPromocional(Base):
     ativa = Column(Boolean, default=True)
     banner_url = Column(String(500), nullable=True)
     categoria_id = Column(Integer, nullable=True)
-    
     acao_tipo = Column(String, nullable=True)
     acao_valor = Column(String, nullable=True)
+    
+    subtitulo = Column(String(255), nullable=True)
+    badge_texto = Column(String(60), nullable=True)          # Ex: "BLACK FRIDAY"
+    cor_fundo = Column(String(20), nullable=True)            # Ex: "#0F172A"
+    cor_fundo_secundaria = Column(String(20), nullable=True) # Ex: "#1E293B"
+    cor_destaque = Column(String(20), nullable=True)         # Ex: "#FACC15"
+    cor_texto = Column(String(20), nullable=True)            # Ex: "#FFFFFF"
+    banner_topo_url = Column(Text, nullable=True)            # URL opcional de imagem
+    data_fim = Column(DateTime, nullable=True)               # Opcional: ativa o cronômetro
 
     # 🌟 Relacionamento com produtos selecionados manualmente
     produtos = relationship("Produto", secondary=secao_produto, back_populates="secoes")

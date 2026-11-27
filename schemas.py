@@ -45,7 +45,7 @@ class EnderecoCreate(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
 # ==========================================
-# 📂 SEÇÕES PROMOCIONAIS & CURATORIA
+# 📂 SEÇÕES PROMOCIONAIS & CURADORIA
 # ==========================================
 class SecaoPromocionalBase(BaseModel):
     titulo: str
@@ -57,6 +57,16 @@ class SecaoPromocionalBase(BaseModel):
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
     produto_ids: Optional[List[int]] = [] # 🌟 IDs dos produtos escolhidos a dedo
+    # Campos da Campanha Temática
+    subtitulo: Optional[str] = None
+    badge_texto: Optional[str] = None
+    cor_fundo: Optional[str] = None
+    cor_fundo_secundaria: Optional[str] = None
+    cor_destaque: Optional[str] = None
+    cor_texto: Optional[str] = None
+    banner_topo_url: Optional[str] = None
+    data_fim: Optional[datetime] = None
+    produto_ids: Optional[List[int]] = []
 
 class SecaoPromocionalCreate(SecaoPromocionalBase):
     pass
@@ -70,6 +80,16 @@ class SecaoPromocionalUpdate(BaseModel):
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
+    produto_ids: Optional[List[int]] = None
+    # Campos da Campanha Temática
+    subtitulo: Optional[str] = None
+    badge_texto: Optional[str] = None
+    cor_fundo: Optional[str] = None
+    cor_fundo_secundaria: Optional[str] = None
+    cor_destaque: Optional[str] = None
+    cor_texto: Optional[str] = None
+    banner_topo_url: Optional[str] = None
+    data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = None
 
 class SecaoPromocionalResponse(SecaoPromocionalBase):

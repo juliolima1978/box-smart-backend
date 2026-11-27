@@ -20,7 +20,7 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
   List<dynamic> _secoes = [];
   List<dynamic> _produtosLista = [];
   bool _isLoading = true;
-  bool _mostrarFiltros = true; // 👁️ Estado para alternar a visibilidade do topo
+  bool _mostrarFiltros = true;
 
   final TextEditingController _buscaController = TextEditingController();
   String _termoBusca = '';
@@ -40,13 +40,11 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
   Future<void> _carregarDados() async {
     setState(() => _isLoading = true);
     try {
-      // 🌟 Buscamos diretamente a rota de administração de seções
       final resSecoes = await http.get(
         Uri.parse('${widget.baseUrl}/admin/secoes/'),
         headers: {'Authorization': 'Bearer ${widget.token}'},
       );
 
-      // 🌟 Buscamos o catálogo geral de produtos para preencher os checkboxes do modal
       final resProds = await http.get(
         Uri.parse('${widget.baseUrl}/api/produtos/'),
         headers: {'Authorization': 'Bearer ${widget.token}'},
@@ -99,7 +97,10 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Excluir', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Excluir',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -145,16 +146,40 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
 
   void _mostrarErro(String mensagem) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensagem), backgroundColor: const Color(0xFFB91C1C)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensagem),
+        backgroundColor: const Color(0xFFB91C1C),
+      ),
+    );
   }
 
   void _mostrarSucesso(String mensagem) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensagem), backgroundColor: const Color(0xFF10B981)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensagem),
+        backgroundColor: const Color(0xFF10B981),
+      ),
+    );
+  }
+
+  Color _parseHex(String? hex, Color fallback) {
+    if (hex == null || hex.trim().isEmpty) return fallback;
+    try {
+      final clean = hex.trim().replaceFirst('#', '');
+      if (clean.length == 6) {
+        return Color(int.parse('ff$clean', radix: 16));
+      } else if (clean.length == 8) {
+        return Color(int.parse(clean, radix: 16));
+      }
+    } catch (_) {}
+    return fallback;
   }
 
   int get _totalSecoes => _secoes.length;
-  int get _totalAtivas => _secoes.where((s) => (s['ativa'] ?? true) == true).length;
+  int get _totalAtivas =>
+      _secoes.where((s) => (s['ativa'] ?? true) == true).length;
 
   @override
   Widget build(BuildContext context) {
@@ -169,14 +194,14 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 👁️ PAINEL SUPERIOR COLAPSÁVEL (Cabeçalho, KPIs e Filtros)
           AnimatedCrossFade(
             duration: const Duration(milliseconds: 250),
-            crossFadeState: _mostrarFiltros ? CrossFadeState.showFirst : CrossFadeState.showSecond,
+            crossFadeState: _mostrarFiltros
+                ? CrossFadeState.showFirst
+                : CrossFadeState.showSecond,
             firstChild: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. CABEÇALHO 100% RESPONSIVO
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -186,13 +211,21 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                         children: [
                           Text(
                             'Curadoria & Seções Promocionais',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF0F172A), letterSpacing: -0.4),
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                              letterSpacing: -0.4,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Crie vitrines personalizadas e escolha a dedo os produtos.',
-                            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                            'Crie vitrines personalizadas, campanhas temáticas e escolha a dedo os produtos.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
@@ -201,13 +234,16 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                     const SizedBox(width: 8),
                     Row(
                       children: [
-                        // 👁️ BOTÃO DE OLHO
                         IconButton(
                           icon: Icon(
-                            _mostrarFiltros ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            _mostrarFiltros
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded,
                             color: const Color(0xFF334155),
                           ),
-                          tooltip: _mostrarFiltros ? 'Ocultar Cabeçalho/Filtros' : 'Mostrar Cabeçalho/Filtros',
+                          tooltip: _mostrarFiltros
+                              ? 'Ocultar Cabeçalho/Filtros'
+                              : 'Mostrar Cabeçalho/Filtros',
                           onPressed: () {
                             setState(() {
                               _mostrarFiltros = !_mostrarFiltros;
@@ -218,25 +254,37 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF1E3A8A),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             elevation: 0,
                           ),
                           onPressed: () => _exibirFormularioSecao(),
-                          icon: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                          label: const Text('Nova Seção', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                          icon: const Icon(
+                            Icons.add_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          label: const Text(
+                            'Nova Seção',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-
-                // 2. CARDS KPIs
                 _buildKpiGrid(),
                 const SizedBox(height: 14),
-
-                // 3. BARRA DE BUSCA
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -251,21 +299,50 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                           controller: _buscaController,
                           decoration: InputDecoration(
                             hintText: 'Buscar seção por título...',
-                            hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
+                            hintStyle: const TextStyle(
+                              color: Color(0xFF94A3B8),
+                              fontSize: 13,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              color: Color(0xFF64748B),
+                            ),
                             filled: true,
                             fillColor: const Color(0xFFF8FAFC),
-                            contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF1E3A8A), width: 1.5)),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 0,
+                              horizontal: 16,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF1E3A8A),
+                                width: 1.5,
+                              ),
+                            ),
                           ),
-                          onChanged: (valor) => setState(() => _termoBusca = valor.trim()),
+                          onChanged: (valor) =>
+                              setState(() => _termoBusca = valor.trim()),
                         ),
                       ),
                       const SizedBox(width: 12),
                       IconButton(
-                        icon: const Icon(Icons.refresh_rounded, color: Color(0xFF334155)),
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          color: Color(0xFF334155),
+                        ),
                         onPressed: _carregarDados,
                         tooltip: 'Atualizar Lista',
                       ),
@@ -278,11 +355,13 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
             secondChild: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                // 👁️ Botão de olho flutuante quando o topo estiver oculto
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     backgroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                       side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -293,14 +372,24 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                       _mostrarFiltros = !_mostrarFiltros;
                     });
                   },
-                  icon: const Icon(Icons.visibility_rounded, color: Color(0xFF1E3A8A), size: 18),
-                  label: const Text('Mostrar Cabeçalho e Filtros', style: TextStyle(color: Color(0xFF1E3A8A), fontSize: 12, fontWeight: FontWeight.bold)),
+                  icon: const Icon(
+                    Icons.visibility_rounded,
+                    color: Color(0xFF1E3A8A),
+                    size: 18,
+                  ),
+                  label: const Text(
+                    'Mostrar Cabeçalho e Filtros',
+                    style: TextStyle(
+                      color: Color(0xFF1E3A8A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
 
-          // 4. LISTAGEM DE SEÇÕES EMPILHADA
           Expanded(
             child: Container(
               decoration: BoxDecoration(
@@ -309,12 +398,27 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF1E3A8A)))
+                  ? const Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFF1E3A8A),
+                ),
+              )
                   : secoesFiltradas.isEmpty
-                  ? const Center(child: Text('Nenhuma seção promocional cadastrada.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15)))
+                  ? const Center(
+                child: Text(
+                  'Nenhuma seção promocional cadastrada.',
+                  style: TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 15,
+                  ),
+                ),
+              )
                   : ListView.separated(
                 itemCount: secoesFiltradas.length,
-                separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                separatorBuilder: (context, index) => const Divider(
+                  height: 1,
+                  color: Color(0xFFF1F5F9),
+                ),
                 itemBuilder: (context, index) {
                   final s = secoesFiltradas[index];
                   final int id = s['id'] ?? 0;
@@ -322,18 +426,39 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                   final String tipo = s['tipo'] ?? 'livre';
                   final int ordem = s['ordem'] ?? 0;
                   final bool ativa = s['ativa'] ?? true;
+                  final bool ehTematica =
+                      tipo == 'campanha_tematica' ||
+                          tipo == 'black_friday';
 
-                  // 🌟 Captura os produtos específicos vinculados a esta seção
+                  final Color corIconeFundo = ehTematica
+                      ? _parseHex(
+                    s['cor_fundo']?.toString(),
+                    const Color(0xFF111827),
+                  )
+                      : const Color(0xFFEFF6FF);
+
+                  final Color corIconeFrente = ehTematica
+                      ? _parseHex(
+                    s['cor_destaque']?.toString(),
+                    const Color(0xFFFACC15),
+                  )
+                      : const Color(0xFF1E3A8A);
+
                   List prodsVinculados = s['produtos'] ?? [];
                   int qtdProds = prodsVinculados.length;
 
-                  // 🌟 Gera uma string formatada com os nomes dos produtos da seção
                   String nomesProdutos = prodsVinculados.isNotEmpty
-                      ? prodsVinculados.map((p) => p['nome']?.toString() ?? '').where((n) => n.isNotEmpty).join(', ')
+                      ? prodsVinculados
+                      .map((p) => p['nome']?.toString() ?? '')
+                      .where((n) => n.isNotEmpty)
+                      .join(', ')
                       : 'Nenhum produto vinculado';
 
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -341,20 +466,35 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: corIconeFundo,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFBFDBFE)),
+                            border: Border.all(
+                              color: ehTematica
+                                  ? corIconeFrente
+                                  : const Color(0xFFBFDBFE),
+                            ),
                           ),
-                          child: const Icon(Icons.grid_view_rounded, color: Color(0xFF1E3A8A), size: 22),
+                          child: Icon(
+                            ehTematica
+                                ? Icons.local_fire_department_rounded
+                                : Icons.grid_view_rounded,
+                            color: corIconeFrente,
+                            size: 22,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment:
+                            CrossAxisAlignment.start,
                             children: [
                               Text(
                                 titulo,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E293B)),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: Color(0xFF1E293B),
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -364,51 +504,127 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                                 runSpacing: 4,
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
-                                    child: Text('Ordem: $ordem', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                                    padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF1F5F9),
+                                      borderRadius:
+                                      BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'Ordem: $ordem',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF475569),
+                                      ),
+                                    ),
                                   ),
-                                  if (tipo != 'departamentos' && tipo != 'banner_com_titulo')
+                                  if (tipo != 'departamentos' &&
+                                      tipo != 'banner_com_titulo')
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(4)),
-                                      child: Text('$qtdProds produtos', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                                      padding:
+                                      const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                        const Color(0xFFEFF6FF),
+                                        borderRadius:
+                                        BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        '$qtdProds produtos',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF1E3A8A),
+                                        ),
+                                      ),
                                     ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFE2E8F0))),
-                                    child: Text('Tipo: $tipo', style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                                    padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: ehTematica
+                                          ? corIconeFundo
+                                          : const Color(0xFFF8FAFC),
+                                      borderRadius:
+                                      BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: ehTematica
+                                            ? corIconeFrente
+                                            : const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      ehTematica
+                                          ? 'Temática: ${(s['badge_texto'] ?? 'Campanha').toString()}'
+                                          : 'Tipo: $tipo',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: ehTematica
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                        color: ehTematica
+                                            ? corIconeFrente
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-
-                              // 🌟 Exibe explicitamente quais itens compõem esta seção no painel web
-                              if (tipo != 'departamentos' && tipo != 'banner_com_titulo') ...[
+                              if (tipo != 'departamentos' &&
+                                  tipo != 'banner_com_titulo') ...[
                                 const SizedBox(height: 6),
                                 Text(
                                   'Itens: $nomesProdutos',
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontStyle: FontStyle.italic),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF64748B),
+                                    fontStyle: FontStyle.italic,
+                                  ),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
-
                               const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: ativa ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: ativa ? const Color(0xFFA7F3D0) : const Color(0xFFFCA5A5)),
+                                      color: ativa
+                                          ? const Color(0xFFECFDF5)
+                                          : const Color(0xFFFEF2F2),
+                                      borderRadius:
+                                      BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: ativa
+                                            ? const Color(0xFFA7F3D0)
+                                            : const Color(0xFFFCA5A5),
+                                      ),
                                     ),
                                     child: Text(
                                       ativa ? 'Ativa' : 'Inativa',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        color: ativa ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+                                        color: ativa
+                                            ? const Color(0xFF047857)
+                                            : const Color(0xFFB91C1C),
                                         fontSize: 10,
                                       ),
                                     ),
@@ -421,12 +637,22 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                                         width: 28,
                                         child: IconButton(
                                           style: IconButton.styleFrom(
-                                            backgroundColor: const Color(0xFFEFF6FF),
+                                            backgroundColor:
+                                            const Color(
+                                              0xFFEFF6FF,
+                                            ),
                                             padding: EdgeInsets.zero,
                                           ),
-                                          icon: const Icon(Icons.edit_outlined, color: Color(0xFF1E3A8A), size: 15),
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            color: Color(0xFF1E3A8A),
+                                            size: 15,
+                                          ),
                                           tooltip: 'Editar',
-                                          onPressed: () => _exibirFormularioSecao(s),
+                                          onPressed: () =>
+                                              _exibirFormularioSecao(
+                                                s,
+                                              ),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -435,12 +661,24 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                                         width: 28,
                                         child: IconButton(
                                           style: IconButton.styleFrom(
-                                            backgroundColor: const Color(0xFFFEF2F2),
+                                            backgroundColor:
+                                            const Color(
+                                              0xFFFEF2F2,
+                                            ),
                                             padding: EdgeInsets.zero,
                                           ),
-                                          icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 15),
+                                          icon: const Icon(
+                                            Icons
+                                                .delete_outline_rounded,
+                                            color: Color(0xFFEF4444),
+                                            size: 15,
+                                          ),
                                           tooltip: 'Excluir',
-                                          onPressed: () => _deletarSecao(id, titulo),
+                                          onPressed: () =>
+                                              _deletarSecao(
+                                                id,
+                                                titulo,
+                                              ),
                                         ),
                                       ),
                                     ],
@@ -467,15 +705,42 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
       builder: (context, constraints) {
         bool isPequeno = constraints.maxWidth < 900;
         final cards = [
-          _buildKpiCard('Total de Seções', '$_totalSecoes vitrines', 'Cadastradas', Icons.view_carousel_rounded, const Color(0xFF1E3A8A), const Color(0xFFEFF6FF)),
-          _buildKpiCard('Seções Ativas', '$_totalAtivas visíveis', 'Na Home', Icons.visibility_rounded, const Color(0xFF10B981), const Color(0xFFECFDF5)),
-          _buildKpiCard('Catálogo', '${_produtosLista.length} prods', 'Disponíveis', Icons.inventory_2_rounded, const Color(0xFFD97706), const Color(0xFFFEF3C7)),
+          _buildKpiCard(
+            'Total de Seções',
+            '$_totalSecoes vitrines',
+            'Cadastradas',
+            Icons.view_carousel_rounded,
+            const Color(0xFF1E3A8A),
+            const Color(0xFFEFF6FF),
+          ),
+          _buildKpiCard(
+            'Seções Ativas',
+            '$_totalAtivas visíveis',
+            'Na Home',
+            Icons.visibility_rounded,
+            const Color(0xFF10B981),
+            const Color(0xFFECFDF5),
+          ),
+          _buildKpiCard(
+            'Catálogo',
+            '${_produtosLista.length} prods',
+            'Disponíveis',
+            Icons.inventory_2_rounded,
+            const Color(0xFFD97706),
+            const Color(0xFFFEF3C7),
+          ),
         ];
 
         if (isPequeno) {
           return Column(
             children: [
-              Row(children: [Expanded(child: cards[0]), const SizedBox(width: 12), Expanded(child: cards[1])]),
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[1]),
+                ],
+              ),
               const SizedBox(height: 12),
               cards[2],
             ],
@@ -484,8 +749,10 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
 
         return Row(
           children: [
-            Expanded(child: cards[0]), const SizedBox(width: 12),
-            Expanded(child: cards[1]), const SizedBox(width: 12),
+            Expanded(child: cards[0]),
+            const SizedBox(width: 12),
+            Expanded(child: cards[1]),
+            const SizedBox(width: 12),
             Expanded(child: cards[2]),
           ],
         );
@@ -493,7 +760,14 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
     );
   }
 
-  Widget _buildKpiCard(String title, String value, String subtitle, IconData icon, Color color, Color bgColor) {
+  Widget _buildKpiCard(
+      String title,
+      String value,
+      String subtitle,
+      IconData icon,
+      Color color,
+      Color bgColor,
+      ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -514,17 +788,42 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(color: Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.w600)),
-              Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(8)), child: Icon(icon, color: color, size: 18)),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 18),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color, letterSpacing: -0.4)),
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: color,
+                letterSpacing: -0.4,
+              ),
+            ),
           ),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+          Text(
+            subtitle,
+            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+          ),
         ],
       ),
     );
@@ -558,6 +857,16 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
   late TextEditingController ordemCtrl;
   late TextEditingController bannerUrlCtrl;
 
+  // Controllers da Campanha Temática
+  late TextEditingController subtituloCtrl;
+  late TextEditingController badgeTextoCtrl;
+  late TextEditingController corFundoCtrl;
+  late TextEditingController corFundoSecCtrl;
+  late TextEditingController corDestaqueCtrl;
+  late TextEditingController corTextoCtrl;
+  late TextEditingController bannerTopoUrlCtrl;
+  DateTime? dataFimSelecionada;
+
   late String tipoSelecionado;
   late bool ativa;
   late Set<int> produtosSelecionados;
@@ -565,11 +874,12 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
   bool salvando = false;
 
   final List<dynamic> tiposDisponiveis = [
-    {'value': 'livre', 'label': 'Seção Livre / Curadoria'},
-    {'value': 'ofertas_clube', 'label': 'Ofertas do Clube Prime'},
-    {'value': 'destaques', 'label': 'Mais Vendidos / Destaques'},
-    {'value': 'departamentos', 'label': 'Posicionador de Departamentos'},
-    {'value': 'banner_com_titulo', 'label': 'Banner com Título Superior'},
+  {'value': 'campanha_tematica', 'label': '🔥 Campanha Temática (Black Friday, Natal...)'},
+  {'value': 'livre', 'label': 'Seção Livre / Curadoria'},
+  {'value': 'ofertas_clube', 'label': 'Ofertas do Clube Prime'},
+  {'value': 'destaques', 'label': 'Mais Vendidos / Destaques'},
+  {'value': 'departamentos', 'label': 'Posicionador de Departamentos'},
+  {'value': 'banner_com_titulo', 'label': 'Banner com Título Superior'},
   ];
 
   @override
@@ -579,10 +889,42 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
 
     tituloCtrl = TextEditingController(text: secao?['titulo'] ?? '');
     ordemCtrl = TextEditingController(text: secao?['ordem']?.toString() ?? '0');
-    bannerUrlCtrl = TextEditingController(text: secao?['banner_url'] ?? secao?['imagem_url'] ?? '');
+    bannerUrlCtrl = TextEditingController(
+      text: secao?['banner_url'] ?? secao?['imagem_url'] ?? '',
+    );
+
+    subtituloCtrl = TextEditingController(text: secao?['subtitulo'] ?? '');
+    badgeTextoCtrl = TextEditingController(
+      text: secao?['badge_texto'] ?? 'BLACK FRIDAY',
+    );
+    corFundoCtrl = TextEditingController(
+      text: secao?['cor_fundo'] ?? '#0F172A',
+    );
+    corFundoSecCtrl = TextEditingController(
+      text: secao?['cor_fundo_secundaria'] ?? '#1E293B',
+    );
+    corDestaqueCtrl = TextEditingController(
+      text: secao?['cor_destaque'] ?? '#FACC15',
+    );
+    corTextoCtrl = TextEditingController(
+      text: secao?['cor_texto'] ?? '#FFFFFF',
+    );
+    bannerTopoUrlCtrl = TextEditingController(
+      text: secao?['banner_topo_url'] ?? '',
+    );
+
+    if (secao?['data_fim'] != null &&
+        secao!['data_fim'].toString().isNotEmpty) {
+      dataFimSelecionada = DateTime.tryParse(secao['data_fim'].toString());
+    }
 
     String tipoBanco = secao?['tipo'] ?? 'livre';
-    if (tipoBanco == 'grade_produtos' || tipoBanco == 'padrao' || tipoBanco == 'carrossel' || tipoBanco == 'banner_secundario') {
+    if (tipoBanco == 'black_friday') {
+      tipoBanco = 'campanha_tematica';
+    } else if (tipoBanco == 'grade_produtos' ||
+        tipoBanco == 'padrao' ||
+        tipoBanco == 'carrossel' ||
+        tipoBanco == 'banner_secundario') {
       tipoBanco = 'livre';
     } else if (tipoBanco == 'ofertas') {
       tipoBanco = 'ofertas_clube';
@@ -594,12 +936,14 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
 
     ativa = secao?['ativa'] ?? true;
 
-    // 🔥 Garante que recupera corretamente os IDs já salvos na seção
     List<dynamic> prodsAtuais = secao?['produtos'] ?? [];
-    List<dynamic> idsIniciais = secao?['produto_ids'] ?? prodsAtuais.map((p) => p['id']).toList();
+    List<dynamic> idsIniciais =
+        secao?['produto_ids'] ?? prodsAtuais.map((p) => p['id']).toList();
 
     produtosSelecionados = Set<int>.from(
-      idsIniciais.map((e) => int.tryParse(e.toString()) ?? 0).where((id) => id != 0),
+      idsIniciais
+          .map((e) => int.tryParse(e.toString()) ?? 0)
+          .where((id) => id != 0),
     );
   }
 
@@ -608,7 +952,86 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     tituloCtrl.dispose();
     ordemCtrl.dispose();
     bannerUrlCtrl.dispose();
+    subtituloCtrl.dispose();
+    badgeTextoCtrl.dispose();
+    corFundoCtrl.dispose();
+    corFundoSecCtrl.dispose();
+    corDestaqueCtrl.dispose();
+    corTextoCtrl.dispose();
+    bannerTopoUrlCtrl.dispose();
     super.dispose();
+  }
+
+  Color _parseHex(String hex, Color fallback) {
+    try {
+      final clean = hex.trim().replaceFirst('#', '');
+      if (clean.length == 6) {
+        return Color(int.parse('ff$clean', radix: 16));
+      } else if (clean.length == 8) {
+        return Color(int.parse(clean, radix: 16));
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  void _aplicarPresetTematico({
+    required String tituloPadrao,
+    required String subtituloPadrao,
+    required String badge,
+    required String fundo,
+    required String fundoSec,
+    required String destaque,
+    required String texto,
+  }) {
+    setState(() {
+      if (tituloCtrl.text.trim().isEmpty) {
+        tituloCtrl.text = tituloPadrao;
+      }
+      subtituloCtrl.text = subtituloPadrao;
+      badgeTextoCtrl.text = badge;
+      corFundoCtrl.text = fundo;
+      corFundoSecCtrl.text = fundoSec;
+      corDestaqueCtrl.text = destaque;
+      corTextoCtrl.text = texto;
+    });
+  }
+
+  Future<void> _selecionarDataFim() async {
+    final agora = DateTime.now();
+    final dataEscolhida = await showDatePicker(
+      context: context,
+      initialDate: dataFimSelecionada ?? agora.add(const Duration(days: 3)),
+      firstDate: agora.subtract(const Duration(days: 1)),
+      lastDate: agora.add(const Duration(days: 365)),
+    );
+    if (dataEscolhida == null || !mounted) return;
+
+    final horaEscolhida = await showTimePicker(
+      context: context,
+      initialTime: dataFimSelecionada != null
+          ? TimeOfDay.fromDateTime(dataFimSelecionada!)
+          : const TimeOfDay(hour: 23, minute: 59),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      dataFimSelecionada = DateTime(
+        dataEscolhida.year,
+        dataEscolhida.month,
+        dataEscolhida.day,
+        horaEscolhida?.hour ?? 23,
+        horaEscolhida?.minute ?? 59,
+      );
+    });
+  }
+
+  String _formatarDataHoraCurta(DateTime dt) {
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final y = dt.year;
+    final h = dt.hour.toString().padLeft(2, '0');
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '$d/$m/$y às $h:$min';
   }
 
   Future<void> _salvar() async {
@@ -620,13 +1043,45 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     setState(() => salvando = true);
 
     final isEdicao = widget.secao != null;
+    final bool ehTematica = tipoSelecionado == 'campanha_tematica';
+
     final payload = {
       "titulo": tituloCtrl.text.trim(),
       "tipo": tipoSelecionado,
       "ordem": int.tryParse(ordemCtrl.text) ?? 0,
       "ativa": ativa,
-      "banner_url": tipoSelecionado == 'banner_com_titulo' ? bannerUrlCtrl.text.trim() : null,
-      "produto_ids": (tipoSelecionado == 'departamentos' || tipoSelecionado == 'banner_com_titulo')
+      "banner_url": tipoSelecionado == 'banner_com_titulo'
+          ? bannerUrlCtrl.text.trim()
+          : null,
+      "subtitulo": ehTematica && subtituloCtrl.text.trim().isNotEmpty
+          ? subtituloCtrl.text.trim()
+          : null,
+      "badge_texto": ehTematica && badgeTextoCtrl.text.trim().isNotEmpty
+          ? badgeTextoCtrl.text.trim()
+          : null,
+      "cor_fundo": ehTematica && corFundoCtrl.text.trim().isNotEmpty
+          ? corFundoCtrl.text.trim()
+          : null,
+      "cor_fundo_secundaria":
+      ehTematica && corFundoSecCtrl.text.trim().isNotEmpty
+          ? corFundoSecCtrl.text.trim()
+          : null,
+      "cor_destaque": ehTematica && corDestaqueCtrl.text.trim().isNotEmpty
+          ? corDestaqueCtrl.text.trim()
+          : null,
+      "cor_texto": ehTematica && corTextoCtrl.text.trim().isNotEmpty
+          ? corTextoCtrl.text.trim()
+          : null,
+      "banner_topo_url":
+      ehTematica && bannerTopoUrlCtrl.text.trim().isNotEmpty
+          ? bannerTopoUrlCtrl.text.trim()
+          : null,
+      "data_fim":
+      ehTematica && dataFimSelecionada != null
+          ? dataFimSelecionada!.toIso8601String()
+          : null,
+      "produto_ids": (tipoSelecionado == 'departamentos' ||
+          tipoSelecionado == 'banner_com_titulo')
           ? []
           : produtosSelecionados.toList(),
     };
@@ -649,7 +1104,9 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         Navigator.pop(context);
-        widget.onSucesso(isEdicao ? 'Seção atualizada!' : 'Seção criada com sucesso!');
+        widget.onSucesso(
+          isEdicao ? 'Seção atualizada!' : 'Seção criada com sucesso!',
+        );
       } else {
         widget.onError('Erro ${response.statusCode}: ${response.body}');
       }
@@ -660,25 +1117,63 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     }
   }
 
+  Widget _buildCampoCor(String label, TextEditingController ctrl) {
+    final Color corPreview = _parseHex(ctrl.text, Colors.grey);
+    return TextField(
+      controller: ctrl,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: '#0F172A',
+        border: const OutlineInputBorder(),
+        isDense: true,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.all(10.0),
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: corPreview,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.black26),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEdicao = widget.secao != null;
+    final bool ehTematica = tipoSelecionado == 'campanha_tematica';
+
     final prodsFiltradosModal = widget.produtosLista.where((p) {
       if (buscaProdutoModal.isEmpty) return true;
       final String nome = (p['nome'] ?? '').toString().toLowerCase();
       return nome.contains(buscaProdutoModal.toLowerCase());
     }).toList();
 
+    final Color previewFundo = _parseHex(corFundoCtrl.text, const Color(0xFF0F172A));
+    final Color previewFundoSec =
+    _parseHex(corFundoSecCtrl.text, const Color(0xFF1E293B));
+    final Color previewDestaque =
+    _parseHex(corDestaqueCtrl.text, const Color(0xFFFACC15));
+    final Color previewTexto = _parseHex(corTextoCtrl.text, Colors.white);
+
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(
         isEdicao ? 'Editar Seção Promocional' : 'Nova Seção Promocional',
-        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          color: Color(0xFF0F172A),
+        ),
       ),
       content: Container(
         constraints: BoxConstraints(
-          maxWidth: 650,
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
+          maxWidth: 680,
+          maxHeight: MediaQuery.of(context).size.height * 0.78,
         ),
         width: MediaQuery.of(context).size.width * 0.9,
         child: SingleChildScrollView(
@@ -687,9 +1182,10 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
             children: [
               TextField(
                 controller: tituloCtrl,
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   labelText: 'Título da Seção *',
-                  hintText: 'Ex: Kits de Churrasco, Ofertas do Dia',
+                  hintText: 'Ex: BLACK FRIDAY TESCAROLLO, Kits de Churrasco',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.title_rounded),
                 ),
@@ -698,6 +1194,7 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
               Row(
                 children: [
                   Expanded(
+                    flex: 2,
                     child: DropdownButtonFormField<String>(
                       value: tipoSelecionado,
                       isExpanded: true,
@@ -727,7 +1224,7 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                       controller: ordemCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Ordem na Home (0, 1...)',
+                        labelText: 'Ordem (0, 1...)',
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.format_list_numbered_rounded),
                       ),
@@ -735,14 +1232,278 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               SwitchListTile(
                 activeColor: const Color(0xFF1E3A8A),
-                title: const Text('Seção Ativa na Tela Inicial', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                title: const Text(
+                  'Seção Ativa na Tela Inicial',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
                 value: ativa,
                 onChanged: (val) => setState(() => ativa = val),
                 contentPadding: EdgeInsets.zero,
               ),
+
+              // ============================================================
+              // CONFIGURAÇÕES VISUAIS DA CAMPANHA TEMÁTICA
+              // ============================================================
+              if (ehTematica) ...[
+                const Divider(height: 24),
+                const Text(
+                  'Temas Prontos (1 Clique)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      avatar: const CircleAvatar(
+                        backgroundColor: Color(0xFF0F172A),
+                        child: Icon(Icons.bolt, size: 12, color: Color(0xFFFACC15)),
+                      ),
+                      label: const Text('Black Friday', style: TextStyle(fontSize: 12)),
+                      onPressed: () => _aplicarPresetTematico(
+                        tituloPadrao: 'BLACK FRIDAY TESCAROLLO',
+                        subtituloPadrao: 'Ofertas relâmpago por tempo limitado',
+                        badge: 'BLACK FRIDAY',
+                        fundo: '#0F172A',
+                        fundoSec: '#1E293B',
+                        destaque: '#FACC15',
+                        texto: '#FFFFFF',
+                      ),
+                    ),
+                    ActionChip(
+                      avatar: const CircleAvatar(
+                        backgroundColor: Color(0xFF7F1D1D),
+                        child: Icon(Icons.star, size: 12, color: Color(0xFFFDE047)),
+                      ),
+                      label: const Text('Natal', style: TextStyle(fontSize: 12)),
+                      onPressed: () => _aplicarPresetTematico(
+                        tituloPadrao: 'ESPECIAL DE NATAL',
+                        subtituloPadrao: 'Tudo para a sua ceia com preços especiais',
+                        badge: 'NATAL',
+                        fundo: '#7F1D1D',
+                        fundoSec: '#991B1B',
+                        destaque: '#FDE047',
+                        texto: '#FFFFFF',
+                      ),
+                    ),
+                    ActionChip(
+                      avatar: const CircleAvatar(
+                        backgroundColor: Color(0xFF7C2D12),
+                        child: Icon(Icons.local_fire_department, size: 12, color: Color(0xFFFB923C)),
+                      ),
+                      label: const Text('Semana do Churrasco', style: TextStyle(fontSize: 12)),
+                      onPressed: () => _aplicarPresetTematico(
+                        tituloPadrao: 'FIM DE SEMANA DO CHURRASCO',
+                        subtituloPadrao: 'Cortes selecionados e bebidas geladas',
+                        badge: 'CHURRASCO',
+                        fundo: '#431407',
+                        fundoSec: '#7C2D12',
+                        destaque: '#F97316',
+                        texto: '#FFFFFF',
+                      ),
+                    ),
+                    ActionChip(
+                      avatar: const CircleAvatar(
+                        backgroundColor: Color(0xFF14532D),
+                        child: Icon(Icons.eco, size: 12, color: Color(0xFF86EFAC)),
+                      ),
+                      label: const Text('Feira / Hortifrúti', style: TextStyle(fontSize: 12)),
+                      onPressed: () => _aplicarPresetTematico(
+                        tituloPadrao: 'QUARTA VERDE HORTIFRÚTI',
+                        subtituloPadrao: 'Frutas e legumes fresquinhos direto do produtor',
+                        badge: 'FEIRA FRESCA',
+                        fundo: '#14532D',
+                        fundoSec: '#166534',
+                        destaque: '#BEF264',
+                        texto: '#FFFFFF',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Pré-visualização ao vivo do cabeçalho da campanha
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [previewFundo, previewFundoSec],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: previewDestaque,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              (badgeTextoCtrl.text.trim().isEmpty
+                                  ? 'OFERTA ESPECIAL'
+                                  : badgeTextoCtrl.text.trim())
+                                  .toUpperCase(),
+                              style: TextStyle(
+                                color: previewFundo,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (dataFimSelecionada != null)
+                            Text(
+                              'Até ${_formatarDataHoraCurta(dataFimSelecionada!)}',
+                              style: TextStyle(
+                                color: previewDestaque,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tituloCtrl.text.trim().isEmpty
+                            ? 'TÍTULO DA CAMPANHA'
+                            : tituloCtrl.text.trim(),
+                        style: TextStyle(
+                          color: previewTexto,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (subtituloCtrl.text.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtituloCtrl.text.trim(),
+                          style: TextStyle(
+                            color: previewTexto.withOpacity(0.8),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: badgeTextoCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Texto do Selo (Badge)',
+                          hintText: 'Ex: BLACK FRIDAY',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: subtituloCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Subtítulo da Campanha',
+                          hintText: 'Ex: Só até domingo!',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildCampoCor('Cor Fundo 1', corFundoCtrl),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildCampoCor('Cor Fundo 2', corFundoSecCtrl),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildCampoCor('Cor Destaque', corDestaqueCtrl),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildCampoCor('Cor Texto', corTextoCtrl),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: _selecionarDataFim,
+                        icon: const Icon(Icons.timer_outlined, size: 18),
+                        label: Text(
+                          dataFimSelecionada == null
+                              ? 'Definir Prazo (Cronômetro)'
+                              : 'Encerra: ${_formatarDataHoraCurta(dataFimSelecionada!)}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    if (dataFimSelecionada != null) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Remover cronômetro',
+                        icon: const Icon(Icons.clear, color: Colors.redAccent),
+                        onPressed: () =>
+                            setState(() => dataFimSelecionada = null),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: bannerTopoUrlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'URL da Arte/Banner Superior (Opcional)',
+                    hintText: 'https://.../arte-black-friday.png',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: Icon(Icons.image_outlined),
+                  ),
+                ),
+              ],
+
               if (tipoSelecionado == 'banner_com_titulo') ...[
                 const SizedBox(height: 16),
                 TextField(
@@ -757,20 +1518,33 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                 const SizedBox(height: 8),
                 const Text(
                   '💡 Dica: Insira o link direto de uma imagem hospedada para exibição abaixo do título.',
-                  style: TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey,
+                    fontStyle: FontStyle.italic,
+                  ),
                 ),
               ],
-              if (tipoSelecionado != 'departamentos' && tipoSelecionado != 'banner_com_titulo') ...[
+
+              if (tipoSelecionado != 'departamentos' &&
+                  tipoSelecionado != 'banner_com_titulo') ...[
                 const Divider(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
                       'Produtos da Seção (Seleção Manual)',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A)),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A),
+                      ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(12),
@@ -778,7 +1552,11 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                       ),
                       child: Text(
                         '${produtosSelecionados.length} selecionados',
-                        style: const TextStyle(color: Color(0xFF1E3A8A), fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(
+                          color: Color(0xFF1E3A8A),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -790,8 +1568,14 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                     prefixIcon: const Icon(Icons.search, size: 18),
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 0,
+                      horizontal: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
                   ),
                   onChanged: (val) => setState(() => buscaProdutoModal = val),
                 ),
@@ -804,21 +1588,38 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: prodsFiltradosModal.isEmpty
-                      ? const Center(child: Text('Nenhum produto encontrado.', style: TextStyle(color: Colors.grey)))
+                      ? const Center(
+                    child: Text(
+                      'Nenhum produto encontrado.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
                       : ListView.builder(
                     itemCount: prodsFiltradosModal.length,
                     itemBuilder: (context, index) {
                       final p = prodsFiltradosModal[index];
-                      final int pId = int.tryParse(p['id'].toString()) ?? 0;
-                      final bool marcado = produtosSelecionados.contains(pId);
-                      final double preco = double.tryParse(p['preco']?.toString() ?? '0') ?? 0.0;
+                      final int pId =
+                          int.tryParse(p['id'].toString()) ?? 0;
+                      final bool marcado =
+                      produtosSelecionados.contains(pId);
+                      final double preco = double.tryParse(
+                        p['preco']?.toString() ?? '0',
+                      ) ??
+                          0.0;
 
                       return CheckboxListTile(
                         activeColor: const Color(0xFF1E3A8A),
                         dense: true,
                         value: marcado,
-                        title: Text(p['nome'] ?? 'Produto', style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text('ID: $pId | R\$ ${preco.toStringAsFixed(2)}'),
+                        title: Text(
+                          p['nome'] ?? 'Produto',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'ID: $pId | R\$ ${preco.toStringAsFixed(2)}',
+                        ),
                         onChanged: (val) {
                           setState(() {
                             if (val == true) {
@@ -848,7 +1649,10 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                       Expanded(
                         child: Text(
                           'A seção "Posicionador de Departamentos" define a altura do carrossel de categorias. Não exige seleção de produtos.',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF1E3A8A)),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF1E3A8A),
+                          ),
                         ),
                       ),
                     ],
@@ -868,16 +1672,27 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF1E3A8A),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           onPressed: salvando ? null : _salvar,
           child: salvando
               ? const SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+            child: CircularProgressIndicator(
+              color: Colors.white,
+              strokeWidth: 2,
+            ),
           )
-              : const Text('Salvar Seção', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              : const Text(
+            'Salvar Seção',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
       ],
     );

@@ -1071,16 +1071,27 @@ class _CategoriaProdutosScreenState extends State<CategoriaProdutosScreen> {
                           if (mounted) setState(() {});
                         });
                       },
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
+                        isDense: true,
                         hintText: 'O que você procura hoje?',
-                        hintStyle: TextStyle(fontSize: 12, color: Colors.grey),
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade500,
+                        ),
                         prefixIcon: Icon(
                           Icons.search_rounded,
-                          color: Colors.grey,
+                          color: Colors.grey.shade500,
                           size: 20,
                         ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                          minHeight: 36,
+                        ),
                         border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 12,
+                        ),
                       ),
                     ),
                   ),

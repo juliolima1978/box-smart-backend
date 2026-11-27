@@ -460,7 +460,14 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.list_alt_rounded, size: 50, color: Colors.grey.shade400),
+                    Image.asset(
+                      'assets/icones/catalog-magazine_thin.png',
+                      width: 50,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      color:  Colors.grey.shade400,
+                      colorBlendMode: BlendMode.srcIn,
+                    ),/*Icon(Icons.list_alt_rounded, size: 50, color: Colors.grey.shade400),*/
                     const SizedBox(height: 12),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 16.0),
@@ -771,12 +778,27 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
                       ),
                     );
                   },
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
+                    isDense: true,
                     hintText: 'O que você procura hoje?',
-                    hintStyle: TextStyle(fontSize: 12, color: Colors.grey),
-                    prefixIcon: Icon(Icons.search_rounded, color: Colors.grey, size: 20),
+                    hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade500,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: Colors.grey.shade500,
+                      size: 20,
+                    ),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 38,
+                      minHeight: 36,
+                    ),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 12,
+                    ),
                   ),
                 ),
               ),

@@ -25,6 +25,12 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
 
+  // 🌟 1. REGISTRA O HANDLER DE BACKGROUND IMEDIATAMENTE (antes de qualquer outra coisa)
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  // 🌟 2. CONFIGURA PERMISSÃO E CANAIS DE ALTA PRIORIDADE NO DISPOSITIVO
+  await PushNotificationService.configurarCanaisEPermissao();
+
   // Verifica se já tem uma sessão salva antes de ligar o app
   final sessao = await SessionService.carregarSessao();
   final String? tokenSalvo = sessao['token'];
@@ -33,7 +39,7 @@ void main() async {
 
   final bool temSessaoValida = tokenSalvo != null && tokenSalvo.trim().isNotEmpty;
 
-  // 🌟 INICIALIZA O PUSH NOTIFICATION IMEDIATAMENTE SE O USUÁRIO JÁ ESTIVER LOGADO
+  // 🌟 3. INICIALIZA LISTENERS E ENVIA O FCM TOKEN SE O USUÁRIO ESTIVER LOGADO
   if (temSessaoValida) {
     const String baseUrl = "https://box-smart-backend.onrender.com";
     PushNotificationService.inicializar(tokenSalvo, baseUrl);
@@ -56,53 +62,67 @@ class PushNotificationService {
   static final FlutterLocalNotificationsPlugin _localNotifications =
   FlutterLocalNotificationsPlugin();
 
-  static Future<void> inicializar(String userTokenAuth, String baseUrl) async {
-    // 1. Solicita permissão de notificação no dispositivo
-    NotificationSettings settings = await _fcm.requestPermission(
+  static const AndroidNotificationChannel _canalPedidos =
+  AndroidNotificationChannel(
+    'channel_pedidos',
+    'Status dos Pedidos',
+    description: 'Notificações de atualização de pedidos do Box Smart',
+    importance: Importance.max,
+  );
+
+  static const AndroidNotificationChannel _canalCampanhas =
+  AndroidNotificationChannel(
+    'box_smart_campanhas',
+    'Ofertas e Campanhas',
+    description: 'Promoções e novidades do Clube Box Smart',
+    importance: Importance.max,
+  );
+
+  static bool _listenersConfigurados = false;
+
+  /// Cria os canais no Android e pede permissão mesmo antes do login
+  static Future<void> configurarCanaisEPermissao() async {
+    await _fcm.requestPermission(
       alert: true,
       badge: true,
       sound: true,
     );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      // 2. Configura o plugin de notificações locais para exibir banners quando o app está aberto
-      const AndroidInitializationSettings androidSettings =
-      AndroidInitializationSettings('@mipmap/ic_launcher');
-      const InitializationSettings initSettings =
-      InitializationSettings(android: androidSettings);
+    const AndroidInitializationSettings androidSettings =
+    AndroidInitializationSettings('@mipmap/ic_launcher');
+    const InitializationSettings initSettings =
+    InitializationSettings(android: androidSettings);
 
-      await _localNotifications.initialize(initSettings);
+    await _localNotifications.initialize(initSettings);
 
-      // 🌟 REGISTRA O CANAL NO ANDROID PARA EXIBIR OS BANNERS COM ALTA IMPORTÂNCIA
-      const AndroidNotificationChannel channel = AndroidNotificationChannel(
-        'channel_pedidos',
-        'Status dos Pedidos',
-        description: 'Notificações de atualização de pedidos do Box Smart',
-        importance: Importance.max,
-      );
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
 
-      await _localNotifications
-          .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(channel);
+    await androidPlugin?.createNotificationChannel(_canalPedidos);
+    await androidPlugin?.createNotificationChannel(_canalCampanhas);
 
-      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    if (!_listenersConfigurados) {
+      _listenersConfigurados = true;
 
-      // Listener para mensagens recebidas com o app em primeiro plano (Foreground)
+      // Listener para mensagens recebidas com o app aberto (Foreground)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         RemoteNotification? notification = message.notification;
         AndroidNotification? android = message.notification?.android;
 
         if (notification != null && android != null) {
+          final bool ehCampanha = message.data['tipo'] == 'campanha';
+          final canal = ehCampanha ? _canalCampanhas : _canalPedidos;
+
           _localNotifications.show(
             notification.hashCode,
             notification.title,
             notification.body,
             NotificationDetails(
               android: AndroidNotificationDetails(
-                channel.id,
-                channel.name,
-                channelDescription: channel.description,
+                canal.id,
+                canal.name,
+                channelDescription: canal.description,
                 importance: Importance.max,
                 priority: Priority.high,
                 icon: '@mipmap/ic_launcher',
@@ -111,23 +131,27 @@ class PushNotificationService {
           );
         }
       });
-
-      // 3. Obtém o token FCM e envia ao servidor
-      try {
-        String? fcmToken = await _fcm.getToken();
-        if (fcmToken != null) {
-          await registrarTokenNoBackend(fcmToken, userTokenAuth, baseUrl);
-        }
-      } catch (e) {
-        debugPrint(
-            "Aviso: Não foi possível obter o token FCM (Dispositivo offline ou sem Play Services): $e");
-      }
-
-      // Atualiza o registro caso o token seja renovado
-      _fcm.onTokenRefresh.listen((novoToken) {
-        registrarTokenNoBackend(novoToken, userTokenAuth, baseUrl);
-      });
     }
+  }
+
+  static Future<void> inicializar(String userTokenAuth, String baseUrl) async {
+    await configurarCanaisEPermissao();
+
+    // Obtém o token FCM e envia ao servidor
+    try {
+      String? fcmToken = await _fcm.getToken();
+      if (fcmToken != null) {
+        await registrarTokenNoBackend(fcmToken, userTokenAuth, baseUrl);
+      }
+    } catch (e) {
+      debugPrint(
+          "Aviso: Não foi possível obter o token FCM (Dispositivo offline ou sem Play Services): $e");
+    }
+
+    // Atualiza o registro caso o token seja renovado
+    _fcm.onTokenRefresh.listen((novoToken) {
+      registrarTokenNoBackend(novoToken, userTokenAuth, baseUrl);
+    });
   }
 
   static Future<void> registrarTokenNoBackend(

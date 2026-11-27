@@ -22,11 +22,19 @@ class FooterWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // --- LOGO E SLOGAN ---
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.store_mall_directory_rounded, color: Colors.white, size: 32),
-              SizedBox(width: 8),
+              Image.asset(
+              'assets/logo_fundo_branco.png',
+              width: 32,
+              height: 32,
+              fit: BoxFit.contain,
+              color: AppColors.fundo,
+              colorBlendMode: BlendMode.srcIn,
+            ),
+              //Icon(Icons.store_mall_directory_rounded, color: Colors.white, size: 32),const
+              SizedBox(width: 8),const
               Text(
                 'Supermercado Tescarollo',
                 style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),

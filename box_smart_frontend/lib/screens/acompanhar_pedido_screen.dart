@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:intl/intl.dart';
 
 class AcompanharPedidoScreen extends StatefulWidget {
   final String baseUrl;
@@ -24,7 +23,10 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
   bool _isLoading = true;
   Map<String, dynamic>? _pedido;
 
-  final NumberFormat _formatoMoeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+  final NumberFormat _formatoMoeda = NumberFormat.currency(
+    locale: 'pt_BR',
+    symbol: 'R\$',
+  );
   final DateFormat _formatoDataHora = DateFormat("dd/MM/yyyy 'às' HH:mm");
 
   @override
@@ -75,10 +77,81 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
     }
   }
 
+  double _parseDouble(dynamic valor, {double padrao = 0.0}) {
+    if (valor == null) return padrao;
+    if (valor is num) return valor.toDouble();
+    return double.tryParse(valor.toString().replaceAll(',', '.')) ?? padrao;
+  }
+
+  int? _obterPesoMedioUnitarioGramas(Map<String, dynamic> item) {
+    final dynamic pesoDb =
+        item['peso_medio_gramas'] ?? item['peso_unitario_gramas'];
+    if (pesoDb != null) {
+      final int? parsed = int.tryParse(pesoDb.toString());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+
+    final String nome = (item['nome'] ?? item['nome_produto'] ?? '')
+        .toString()
+        .toLowerCase();
+    if (nome.contains('banana')) return 150;
+    if (nome.contains('goiaba')) return 350;
+    if (nome.contains('maçã') || nome.contains('maca')) return 180;
+    if (nome.contains('laranja')) return 200;
+    if (nome.contains('tomate')) return 150;
+    if (nome.contains('batata')) return 180;
+    if (nome.contains('cebola')) return 160;
+    if (nome.contains('limão') || nome.contains('limao')) return 100;
+    if (nome.contains('manga')) return 350;
+    if (nome.contains('mamão') || nome.contains('mamao')) return 600;
+    if (nome.contains('abacate')) return 450;
+    if (nome.contains('pera') || nome.contains('pêra')) return 180;
+    if (nome.contains('cenoura')) return 150;
+    if (nome.contains('chuchu')) return 250;
+    if (nome.contains('pimentão') || nome.contains('pimentao')) return 160;
+
+    return null;
+  }
+
+  String _formatarDescricaoItemPedido(
+      Map<String, dynamic> item,
+      double quantidade,
+      ) {
+    final String nome =
+    (item['nome'] ?? item['nome_produto'] ?? 'Produto').toString();
+    final String un = (item['unidade'] ?? item['unidade_medida'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    final bool temFracao = (quantidade % 1).abs() > 0.0001;
+    final bool ePesavel = temFracao ||
+        ['kg', 'quilo', 'quilos', 'g', 'gramas'].contains(un) ||
+        un.startsWith('kg');
+
+    if (ePesavel) {
+      final String pesoKgFmt =
+      quantidade.toStringAsFixed(3).replaceAll('.', ',');
+      final int? pesoMedioGramas = _obterPesoMedioUnitarioGramas(item);
+
+      if (pesoMedioGramas != null && pesoMedioGramas > 0) {
+        final int gramasTotais = (quantidade * 1000).round();
+        final int unidadesEstimadas =
+        (gramasTotais / pesoMedioGramas).round().clamp(1, 999);
+        return '$unidadesEstimadas un (~${pesoKgFmt} kg) · $nome';
+      }
+
+      return '${pesoKgFmt} kg · $nome';
+    }
+
+    return '${quantidade.round()}x $nome';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final double total = double.tryParse(_pedido?['total']?.toString() ?? '0') ?? 0.0;
-    final String statusAtual = (_pedido?['status'] ?? 'PENDENTE').toString().toUpperCase();
+    final double total = _parseDouble(_pedido?['total']);
+    final String statusAtual =
+    (_pedido?['status'] ?? 'PENDENTE').toString().toUpperCase();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -117,7 +190,9 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF1E3A8A)))
+          ? const Center(
+        child: CircularProgressIndicator(color: Color(0xFF1E3A8A)),
+      )
           : RefreshIndicator(
         onRefresh: _buscarDetalhesPedido,
         color: const Color(0xFF1E3A8A),
@@ -130,6 +205,10 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
               _buildCardTimeline(statusAtual),
               const SizedBox(height: 20),
               _buildCardDetalhesEntrega(),
+              if ((_pedido?['itens'] as List?)?.isNotEmpty == true) ...[
+                const SizedBox(height: 20),
+                _buildCardItensPedido(total),
+              ],
             ],
           ),
         ),
@@ -292,7 +371,9 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
                             child: Icon(
                               etapa.icone,
                               size: 18,
-                              color: isConcluido ? Colors.white : const Color(0xFF94A3B8),
+                              color: isConcluido
+                                  ? Colors.white
+                                  : const Color(0xFF94A3B8),
                             ),
                           ),
                           if (!isUltimo)
@@ -373,7 +454,8 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
   }
 
   Widget _buildAlertaCancelamento() {
-    final String motivo = _pedido?['motivo_cancelamento'] ?? 'Cancelado pela administração';
+    final String motivo =
+        _pedido?['motivo_cancelamento'] ?? 'Cancelado pela administração';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -429,7 +511,8 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
   // ==========================================
   Widget _buildCardDetalhesEntrega() {
     final String endereco = _pedido?['endereco_entrega'] ?? 'Não informado';
-    final String formaPagamento = _pedido?['forma_pagamento'] ?? 'Não informada';
+    final String formaPagamento =
+        _pedido?['forma_pagamento'] ?? 'Não informada';
     final String clienteNome = _pedido?['cliente_nome'] ?? 'Cliente';
 
     return Container(
@@ -474,6 +557,106 @@ class _AcompanharPedidoScreenState extends State<AcompanharPedidoScreen> {
             icone: Icons.payment_rounded,
             titulo: 'Pagamento',
             valor: formaPagamento,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // CARD DE ITENS DO PEDIDO
+  // ==========================================
+  Widget _buildCardItensPedido(double totalPedido) {
+    final List itens = _pedido?['itens'] ?? [];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Itens do Pedido',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: itens.length,
+            separatorBuilder: (_, __) =>
+            const Divider(height: 16, color: Color(0xFFF1F5F9)),
+            itemBuilder: (context, index) {
+              final Map<String, dynamic> item =
+              Map<String, dynamic>.from(itens[index] as Map);
+              final double precoUnitario = _parseDouble(item['preco_unitario']);
+              final double quantidade =
+              _parseDouble(item['quantidade'], padrao: 1.0);
+              final double totalItem = precoUnitario * quantidade;
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      _formatarDescricaoItemPedido(item, quantidade),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF334155),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _formatoMoeda.format(totalItem),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const Divider(height: 24, color: Color(0xFFE2E8F0)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Total do Pedido',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              Text(
+                _formatoMoeda.format(totalPedido),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1E3A8A),
+                ),
+              ),
+            ],
           ),
         ],
       ),

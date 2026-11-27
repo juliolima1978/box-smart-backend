@@ -81,6 +81,19 @@ class _HomeScreenState extends State<HomeScreen> {
   int _totalNotificacoesNaoLidas = 0;
   DateTime? _ultimoTempoVoltar;
 
+
+  // Adicione junto às variáveis de estado de _HomeScreenState:
+  Timer? _campanhaTimer;
+
+  void _iniciarTimerCampanha() {
+    if (_campanhaTimer != null && _campanhaTimer!.isActive) return;
+    _campanhaTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -577,6 +590,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _bannerController.dispose();
     _bannerTimer?.cancel();
+    _campanhaTimer?.cancel();
     super.dispose();
   }
 
@@ -890,7 +904,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           IconButton(
                             icon: Image.asset(
                               'assets/icones/circle-user (2).png',
-                              color: AppColors.primaria,
+                              color: Colors.white, //AppColors.primaria,
                               height: 26,
                             ),
                             iconSize: 22,
@@ -930,7 +944,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   width: 24,
                                   height: 24,
                                   fit: BoxFit.contain,
-                                  color: AppColors.primaria,
+                                  color: Colors.white,//AppColors.primaria,
                                   colorBlendMode: BlendMode.srcIn,
                                 ),
                                 tooltip: 'Carrinho',
@@ -1006,7 +1020,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               errorBuilder:
                                   (context, error, stackTrace) =>
                                   Image.asset(
-                                    'assets/logogimptesc1.png',
+                                    'assets/logogimptesc.png',
                                     fit: BoxFit.contain,
                                     errorBuilder: (_, __, ___) =>
                                     const Text(
@@ -1058,7 +1072,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: 22,
                               height: 22,
                               fit: BoxFit.contain,
-                              color: AppColors.primaria,
+                              color: Colors.white, //AppColors.primaria,
                               colorBlendMode: BlendMode.srcIn,
                             ),
                             tooltip: 'Meus Favoritos',
@@ -1102,7 +1116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Image.asset(
                                   'assets/icones/bell (1).png',
-                                  color: AppColors.primaria,
+                                  color: Colors.white, //AppColors.primaria,
                                   height: 22,
                                 ),
                                 if (_totalNotificacoesNaoLidas > 0 &&
@@ -1661,6 +1675,297 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
 
+      case 'campanha_tematica':
+      case 'black_friday':
+        final List produtosSecao = secao['produtos'] ?? [];
+        if (produtosSecao.isEmpty) {
+          return const SliverToBoxAdapter(child: SizedBox.shrink());
+        }
+
+        final String? dataFimStr = secao['data_fim']?.toString();
+        Duration? tempoRestante;
+        if (dataFimStr != null && dataFimStr.isNotEmpty) {
+          final DateTime? dataFim = DateTime.tryParse(dataFimStr)?.toLocal();
+          if (dataFim != null) {
+            final diff = dataFim.difference(DateTime.now());
+            if (diff.isNegative) {
+              // Campanha expirada: oculta automaticamente da vitrine
+              return const SliverToBoxAdapter(child: SizedBox.shrink());
+            }
+            tempoRestante = diff;
+            _iniciarTimerCampanha();
+          }
+        }
+
+        final Color corFundo = (secao['cor_fundo'] != null &&
+            secao['cor_fundo'].toString().isNotEmpty)
+            ? _parseCor(secao['cor_fundo'].toString())
+            : const Color(0xFF111827);
+
+        final Color corFundoSecundaria =
+        (secao['cor_fundo_secundaria'] != null &&
+            secao['cor_fundo_secundaria'].toString().isNotEmpty)
+            ? _parseCor(secao['cor_fundo_secundaria'].toString())
+            : Color.lerp(corFundo, Colors.black, 0.25) ?? corFundo;
+
+        final Color corDestaque = (secao['cor_destaque'] != null &&
+            secao['cor_destaque'].toString().isNotEmpty)
+            ? _parseCor(secao['cor_destaque'].toString())
+            : const Color(0xFFFACC15);
+
+        final Color corTexto = (secao['cor_texto'] != null &&
+            secao['cor_texto'].toString().isNotEmpty)
+            ? _parseCor(secao['cor_texto'].toString())
+            : Colors.white;
+
+        final String subtitulo =
+        (secao['subtitulo'] ?? '').toString().trim();
+        final String badgeTexto =
+        (secao['badge_texto'] ?? 'OFERTA ESPECIAL').toString().trim();
+        final String bannerTopoUrl =
+        (secao['banner_topo_url'] ?? '').toString().trim();
+
+        final int paginaAtualSecao = _paginasSecoes[secaoKey] ?? 0;
+
+        String formatarContagem(Duration d) {
+          final int dias = d.inDays;
+          final String horas =
+          d.inHours.remainder(24).toString().padLeft(2, '0');
+          final String mins =
+          d.inMinutes.remainder(60).toString().padLeft(2, '0');
+          final String segs =
+          d.inSeconds.remainder(60).toString().padLeft(2, '0');
+          return dias > 0
+              ? '${dias}d ${horas}h ${mins}m ${segs}s'
+              : '${horas}h ${mins}m ${segs}s';
+        }
+
+        return SliverToBoxAdapter(
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.only(top: 18, bottom: 16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [corFundo, corFundoSecundaria],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: corFundo.withOpacity(0.28),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Banner opcional no topo da campanha (via URL)
+                if (bannerTopoUrl.startsWith('http'))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        bannerTopoUrl,
+                        width: double.infinity,
+                        height: 110,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+
+                // Cabeçalho temático: Selo + Cronômetro + Título + Subtítulo
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: corDestaque,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.local_fire_department_rounded,
+                                  size: 13,
+                                  color: corFundo,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  badgeTexto.toUpperCase(),
+                                  style: TextStyle(
+                                    color: corFundo,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          if (tempoRestante != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: corDestaque.withOpacity(0.6),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.access_time_rounded,
+                                    size: 12,
+                                    color: corDestaque,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Acaba em ${formatarContagem(tempoRestante)}',
+                                    style: TextStyle(
+                                      color: corDestaque,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        tituloSecao,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: corTexto,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                      if (subtitulo.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitulo,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: corTexto.withOpacity(0.8),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                // Carrossel de produtos com bordas arredondadas sobre o fundo temático
+                SizedBox(
+                  height: 310,
+                  child: PageView.builder(
+                    controller: PageController(viewportFraction: 0.52),
+                    padEnds: false,
+                    itemCount: produtosSecao.length,
+                    onPageChanged: (index) {
+                      setState(() {
+                        _paginasSecoes[secaoKey] = index;
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      final prod = produtosSecao[index];
+                      return Container(
+                        margin: EdgeInsets.only(
+                          left: index == 0 ? 16 : 6,
+                          right: 6,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ProdutoCard(
+                            produto: prod,
+                            carrinho: _carrinho,
+                            favoritosIds: _favoritosIds,
+                            produtosListaGlobal: _produtosBackend,
+                            onCarrinhoAlterado: () {
+                              setState(() {});
+                              _salvarCarrinhoLocal();
+                            },
+                            onToggleFavorito: (produtoId) {
+                              _toggleFavorito(produtoId);
+                            },
+                            onTapDetalhes: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ProdutoDetalheScreen(
+                                    clienteId: widget.clienteId,
+                                    token: widget.token,
+                                    favoritosIds: _favoritosIds,
+                                    produto: prod,
+                                    carrinho: _carrinho,
+                                    produtosListaGlobal: _produtosBackend,
+                                  ),
+                                ),
+                              ).then((_) {
+                                if (mounted) {
+                                  setState(() {});
+                                  _salvarCarrinhoLocal();
+                                }
+                              });
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Indicadores de Página (Dots) adaptados à cor de destaque
+                if (produtosSecao.length > 1)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(produtosSecao.length, (index) {
+                      final bool selecionado = paginaAtualSecao == index;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        margin: const EdgeInsets.symmetric(horizontal: 3.0),
+                        height: 6.0,
+                        width: selecionado ? 20.0 : 6.0,
+                        decoration: BoxDecoration(
+                          color: selecionado
+                              ? corDestaque
+                              : corTexto.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(3.0),
+                        ),
+                      );
+                    }),
+                  ),
+              ],
+            ),
+          ),
+        );
+
       case 'grade_produtos':
       case 'ofertas':
       case 'ofertas_clube':
@@ -2127,7 +2432,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildFooter(BuildContext context) {
     return Container(
-      color: AppColors.primaria,
+      color: AppColors.primariaClara,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -2136,6 +2441,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              //Image.asset('assets/logogimptesc1.png', height: 48,),
               const Icon(
                 Icons.store_mall_directory_rounded,
                 color: Colors.white,
@@ -2156,7 +2462,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Descubra o frescor de cada dia',
+            'Sempre uma boa compra!',
             style: TextStyle(
               color: Colors.white70,
               fontSize: 13,

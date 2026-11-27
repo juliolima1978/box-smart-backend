@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../auth_screen.dart';
 import '../main.dart';
 import '../services/session_service.dart';
 import 'endereco_screen.dart';
@@ -54,12 +55,21 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
   String? _codigoCupomAplicado;
   bool _carregandoCupom = false;
 
-  // Entrega e Frete
+  // Entrega, Frete e Regras de Separação/Delivery (Horário 08h-13h, Feriados e Raio 16km)
   String _tipoEntrega = 'retirada'; // 'retirada' ou 'delivery'
   int? _enderecoSelecionadoId;
   String _enderecoEntrega = 'Endereço não selecionado';
+  String _enderecoCep = '';
+  double? _enderecoLat;
+  double? _enderecoLng;
   double _valorFreteCalculado = 8.00;
   bool _carregandoFrete = false;
+
+  bool _entregaHoje = true;
+  String _mensagemPrevisaoEntrega =
+      'Nossa separação e delivery funcionam de Segunda a Sábado, das 08:00 às 13:00 (exceto domingos e feriados).';
+  bool _enderecoDentroDoRaio = true;
+  String? _mensagemCoberturaRaio;
 
   // Pagamento e Troco
   String _formaPagamento = 'pix';
@@ -80,6 +90,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     _tokenEfetivo = widget.token;
     _clienteNome = widget.clienteNome;
     _carregarSessaoECliente();
+    _consultarRegrasDelivery();
   }
 
   Future<void> _carregarSessaoECliente() async {
@@ -140,9 +151,66 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     }
   }
 
+  Future<void> _consultarRegrasDelivery() async {
+    try {
+      final Map<String, String> queryParams = {
+        'tipo_entrega': _tipoEntrega,
+      };
+      if (_tipoEntrega == 'delivery' &&
+          _enderecoEntrega != 'Endereço não selecionado') {
+        queryParams['endereco'] = _enderecoEntrega;
+        if (_enderecoCep.isNotEmpty) {
+          queryParams['cep'] = _enderecoCep;
+        }
+        if (_enderecoLat != null && _enderecoLng != null) {
+          queryParams['lat'] = _enderecoLat.toString();
+          queryParams['lng'] = _enderecoLng.toString();
+        }
+      }
+
+      final base = widget.baseUrl.endsWith('/')
+          ? widget.baseUrl.substring(0, widget.baseUrl.length - 1)
+          : widget.baseUrl;
+      final uri = Uri.parse('$base/api/delivery/regras')
+          .replace(queryParameters: queryParams);
+
+      final response = await http.get(
+        uri,
+        headers: {'Authorization': 'Bearer $_tokenEfetivo'},
+      );
+
+      if (response.statusCode == 200 && mounted) {
+        final dados = jsonDecode(utf8.decode(response.bodyBytes));
+        setState(() {
+          _entregaHoje = dados['entrega_hoje'] == true;
+          if (dados['mensagem_aviso'] != null) {
+            _mensagemPrevisaoEntrega = dados['mensagem_aviso'].toString();
+          }
+          if (_tipoEntrega == 'delivery' &&
+              dados['cobertura'] != null &&
+              dados['cobertura'] is Map) {
+            _enderecoDentroDoRaio = dados['cobertura']['atendido'] != false;
+            _mensagemCoberturaRaio =
+                dados['cobertura']['mensagem']?.toString();
+          } else {
+            _enderecoDentroDoRaio = true;
+            _mensagemCoberturaRaio = null;
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Erro ao consultar regras de delivery/separação: $e');
+    }
+  }
+
   Future<void> _calcularFreteBackend() async {
     if (_tipoEntrega != 'delivery') {
-      setState(() => _valorFreteCalculado = 0.0);
+      setState(() {
+        _valorFreteCalculado = 0.0;
+        _enderecoDentroDoRaio = true;
+        _mensagemCoberturaRaio = null;
+      });
+      await _consultarRegrasDelivery();
       return;
     }
 
@@ -172,6 +240,8 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
       } else {
         setState(() => _valorFreteCalculado = 8.00);
       }
+
+      await _consultarRegrasDelivery();
     } catch (_) {
       setState(() => _valorFreteCalculado = 8.00);
     } finally {
@@ -229,23 +299,39 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
       }
     }
 
-    if (_etapaAtual == 2 &&
-        _tipoEntrega == 'delivery' &&
-        (_enderecoSelecionadoId == null ||
-            _enderecoEntrega == 'Endereço não selecionado')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, selecione um endereço de entrega.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
+    if (_etapaAtual == 2 && _tipoEntrega == 'delivery') {
+      if (_enderecoSelecionadoId == null ||
+          _enderecoEntrega == 'Endereço não selecionado') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Por favor, selecione um endereço de entrega.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      if (!_enderecoDentroDoRaio) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _mensagemCoberturaRaio ??
+                  'Endereço fora do raio máximo de 16 km para delivery.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
     }
 
     if (_etapaAtual < 3) {
       setState(() => _etapaAtual++);
-      if (_etapaAtual == 2 && _tipoEntrega == 'delivery') {
-        _calcularFreteBackend();
+      if (_etapaAtual == 2) {
+        _consultarRegrasDelivery();
+        if (_tipoEntrega == 'delivery') {
+          _calcularFreteBackend();
+        }
       }
     } else {
       _processarFinalizacaoPedido();
@@ -364,9 +450,8 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
             ) ??
                 0.0;
         final bool pesavel = _eVariavelPorPeso(prod);
-        double fator = pesavel
-            ? (qtdOrGramas / 1000.0)
-            : qtdOrGramas.toDouble();
+        double fator =
+        pesavel ? (qtdOrGramas / 1000.0) : qtdOrGramas.toDouble();
         subtotal += precoNormal * fator;
       }
     });
@@ -391,9 +476,8 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
 
         if (precoClube > 0 && precoClube < precoNormal) {
           final bool pesavel = _eVariavelPorPeso(prod);
-          double fator = pesavel
-              ? (qtdOrGramas / 1000.0)
-              : qtdOrGramas.toDouble();
+          double fator =
+          pesavel ? (qtdOrGramas / 1000.0) : qtdOrGramas.toDouble();
           economia += (precoNormal - precoClube) * fator;
         }
       }
@@ -417,14 +501,12 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     try {
       return widget.produtosListaGlobal.firstWhere((p) {
         if (p is! Map) return false;
-        final pid =
-            int.tryParse(
-              p['id']?.toString() ?? p['codigo']?.toString() ?? '',
-            ) ??
-                -1;
+        final pid = int.tryParse(
+          p['id']?.toString() ?? p['codigo']?.toString() ?? '',
+        ) ??
+            -1;
         return pid == id;
-      })
-      as Map<String, dynamic>?;
+      }) as Map<String, dynamic>?;
     } catch (_) {
       return null;
     }
@@ -436,11 +518,10 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
         .toString()
         .trim()
         .toLowerCase();
-    final dynamic varPeso =
-        prod['variavel_por_peso'] ??
-            prod['peso_variavel'] ??
-            prod['fracionado'] ??
-            prod['pesavel'];
+    final dynamic varPeso = prod['variavel_por_peso'] ??
+        prod['peso_variavel'] ??
+        prod['fracionado'] ??
+        prod['pesavel'];
     if (varPeso == true ||
         varPeso == 1 ||
         varPeso.toString().toLowerCase() == 'true') {
@@ -452,9 +533,66 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     }
     return nome.contains('patinho') ||
         nome.contains('alcatra') ||
+        nome.contains('contra') ||
+        nome.contains('moída') ||
         nome.contains('carne') ||
         nome.contains('frango') ||
-        nome.contains('queijo');
+        nome.contains('queijo') ||
+        nome.contains('presunto') ||
+        nome.contains('banana') ||
+        nome.contains('francês') ||
+        nome.contains('maçã') ||
+        nome.contains('maca') ||
+        nome.contains('laranja') ||
+        nome.contains('tomate') ||
+        nome.contains('batata') ||
+        nome.contains('cebola') ||
+        nome.contains('mamão') ||
+        nome.contains('mamao') ||
+        nome.contains('manga') ||
+        nome.contains('limão') ||
+        nome.contains('limao') ||
+        nome.contains('abacate') ||
+        nome.contains('pera') ||
+        nome.contains('pêra') ||
+        nome.contains('cenoura') ||
+        nome.contains('chuchu') ||
+        nome.contains('pimentão') ||
+        nome.contains('pimentao') ||
+        nome.contains('goiaba') ||
+        nome.contains('kg');
+  }
+
+  /// Retorna o peso médio unitário em gramas para hortifrúti vendido por unidade
+  int? _obterPesoMedioUnitarioGramas(Map<String, dynamic> prod) {
+    if (!_eVariavelPorPeso(prod)) return null;
+
+    final dynamic pesoDb =
+        prod['peso_medio_gramas'] ?? prod['peso_unitario_gramas'];
+    if (pesoDb != null) {
+      final int? parsed = int.tryParse(pesoDb.toString());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase();
+    if (nome.contains('banana')) return 150;
+    if (nome.contains('maçã') || nome.contains('maca')) return 180;
+    if (nome.contains('laranja')) return 200;
+    if (nome.contains('francês')) return 50;
+    if (nome.contains('tomate')) return 150;
+    if (nome.contains('batata')) return 180;
+    if (nome.contains('cebola')) return 160;
+    if (nome.contains('limão') || nome.contains('limao')) return 100;
+    if (nome.contains('manga')) return 350;
+    if (nome.contains('mamão') || nome.contains('mamao')) return 600;
+    if (nome.contains('abacate')) return 450;
+    if (nome.contains('pera') || nome.contains('pêra')) return 180;
+    if (nome.contains('cenoura')) return 150;
+    if (nome.contains('chuchu')) return 250;
+    if (nome.contains('pimentão') || nome.contains('pimentao')) return 160;
+    if (nome.contains('goiaba')) return 350;
+
+    return null;
   }
 
   bool get _temItemVariavelPorPeso {
@@ -470,7 +608,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: const Color(0xFFfefefe),
       appBar: AppBar(
         title: const Text('Finalizar Compra', style: TextStyle(fontSize: 16)),
         backgroundColor: Colors.white,
@@ -577,35 +715,50 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
   Widget _buildEtapaCarrinhoCompleto() {
     if (widget.carrinho.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.shopping_cart_outlined,
-              size: 64,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Seu carrinho está vazio',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/icones/carrinho_vazio1.png',
+                width: 380,
+                height: 380,
+                fit: BoxFit.contain,
+                colorBlendMode: BlendMode.srcIn,
               ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaria,
+              const SizedBox(height: 12),
+              const Text(
+                'Seu carrinho está vazio',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                ),
               ),
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Voltar às compras',
-                style: TextStyle(color: Colors.white),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaria,
+                ),
+                onPressed: () {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(
+                      builder: (context) => HomeScreen(
+                        clienteId: _clienteIdEfetivo,
+                        clienteNome: _clienteNome,
+                        token: _tokenEfetivo,
+                      ),
+                    ),
+                        (route) => false,
+                  );
+                },
+                child: const Text(
+                  'Voltar às compras',
+                  style: TextStyle(color: Colors.white),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -706,11 +859,18 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     ) ??
                         0.0)
                         : 0.0;
-                    final double precoEfetivo = (precoClube > 0)
-                        ? precoClube
-                        : precoNormal;
+                    final double precoEfetivo =
+                    (precoClube > 0) ? precoClube : precoNormal;
 
                     final bool pesavel = _eVariavelPorPeso(prod);
+                    final int? pesoMedioGramas =
+                    _obterPesoMedioUnitarioGramas(prod);
+                    final bool vendaPorUnidadeEstimada =
+                        pesavel && pesoMedioGramas != null;
+                    final int unidadesEstimadas = vendaPorUnidadeEstimada
+                        ? (qtdOrGramas / pesoMedioGramas).round().clamp(1, 999)
+                        : qtdOrGramas;
+
                     double totalItem = pesavel
                         ? precoEfetivo * (qtdOrGramas / 1000.0)
                         : precoEfetivo * qtdOrGramas;
@@ -744,15 +904,18 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}${pesavel ? '/kg' : ''}',
+                                vendaPorUnidadeEstimada
+                                    ? '$unidadesEstimadas un (~${(qtdOrGramas / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg) · R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}/kg'
+                                    : 'R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}${pesavel ? '/kg' : ''}',
                                 style: const TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   color: Colors.grey,
                                 ),
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 6),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -770,7 +933,16 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                 InkWell(
                                   onTap: () {
                                     setState(() {
-                                      if (pesavel) {
+                                      if (vendaPorUnidadeEstimada) {
+                                        final int novasUn =
+                                            unidadesEstimadas - 1;
+                                        if (novasUn > 0) {
+                                          widget.carrinho[prodId] =
+                                              novasUn * pesoMedioGramas;
+                                        } else {
+                                          widget.carrinho.remove(prodId);
+                                        }
+                                      } else if (pesavel) {
                                         if (qtdOrGramas > 250) {
                                           widget.carrinho[prodId] =
                                               qtdOrGramas - 250;
@@ -804,9 +976,11 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                     horizontal: 8,
                                   ),
                                   child: Text(
-                                    pesavel
+                                    vendaPorUnidadeEstimada
+                                        ? '$unidadesEstimadas un'
+                                        : (pesavel
                                         ? '${(qtdOrGramas / 1000.0).toStringAsFixed(3).replaceAll('.', ',')}kg'
-                                        : '$qtdOrGramas',
+                                        : '$qtdOrGramas'),
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
@@ -816,7 +990,11 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                 InkWell(
                                   onTap: () {
                                     setState(() {
-                                      if (pesavel) {
+                                      if (vendaPorUnidadeEstimada) {
+                                        widget.carrinho[prodId] =
+                                            (unidadesEstimadas + 1) *
+                                                pesoMedioGramas;
+                                      } else if (pesavel) {
                                         widget.carrinho[prodId] =
                                             qtdOrGramas + 250;
                                       } else {
@@ -1240,6 +1418,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
   }
 
   Widget _buildEtapaEntrega() {
+    final bool bloquearPorRaio =
+        _tipoEntrega == 'delivery' && !_enderecoDentroDoRaio;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -1266,7 +1447,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Retire diretamente na loja',
+                    'Seg. a Sáb. das 08:00 às 13:00 (retire na loja)',
                     style: TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                   value: 'retirada',
@@ -1275,7 +1456,10 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     setState(() {
                       _tipoEntrega = val!;
                       _valorFreteCalculado = 0.0;
+                      _enderecoDentroDoRaio = true;
+                      _mensagemCoberturaRaio = null;
                     });
+                    _consultarRegrasDelivery();
                   },
                 ),
                 RadioListTile<String>(
@@ -1285,7 +1469,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Receba no conforto da sua casa',
+                    'Seg. a Sáb. das 08:00 às 13:00 (raio de 16 km)',
                     style: TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                   value: 'delivery',
@@ -1301,6 +1485,67 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        // 🕒 AVISO DE HORÁRIO, DOMINGOS E FERIADOS (VALE PARA RETIRADA E DELIVERY)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _entregaHoje ? Colors.green.shade50 : Colors.amber.shade50,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: _entregaHoje
+                  ? Colors.green.shade300
+                  : Colors.amber.shade400,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                _entregaHoje
+                    ? Icons.check_circle_outline
+                    : Icons.access_time_rounded,
+                color: _entregaHoje
+                    ? Colors.green.shade800
+                    : Colors.amber.shade900,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _entregaHoje
+                          ? (_tipoEntrega == 'delivery'
+                          ? 'Previsão: Entrega Hoje'
+                          : 'Previsão: Retirada Hoje')
+                          : 'Atenção ao Horário de Separação',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _entregaHoje
+                            ? Colors.green.shade900
+                            : Colors.amber.shade900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _mensagemPrevisaoEntrega,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _entregaHoje
+                            ? Colors.green.shade900
+                            : Colors.amber.shade900,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         if (_tipoEntrega == 'delivery') ...[
           const SizedBox(height: 12),
           Container(
@@ -1308,7 +1553,11 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(
+                color: bloquearPorRaio
+                    ? Colors.red.shade400
+                    : Colors.grey.shade300,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1350,17 +1599,33 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                             enderecoSelecionado is Map) {
                           setState(() {
                             _enderecoSelecionadoId = enderecoSelecionado['id'];
-                            final String rua =
-                                enderecoSelecionado['rua'] ??
-                                    enderecoSelecionado['logradouro'] ??
-                                    '';
+                            final String rua = enderecoSelecionado['rua'] ??
+                                enderecoSelecionado['logradouro'] ??
+                                '';
                             final String numero =
                                 enderecoSelecionado['numero']?.toString() ?? '';
                             final String bairro =
                                 enderecoSelecionado['bairro'] ?? '';
+                            final String cidade =
+                                enderecoSelecionado['cidade'] ?? '';
+                            _enderecoCep =
+                                (enderecoSelecionado['cep'] ?? '').toString();
+                            _enderecoLat = double.tryParse(
+                              (enderecoSelecionado['latitude'] ??
+                                  enderecoSelecionado['lat'] ??
+                                  '')
+                                  .toString(),
+                            );
+                            _enderecoLng = double.tryParse(
+                              (enderecoSelecionado['longitude'] ??
+                                  enderecoSelecionado['lng'] ??
+                                  '')
+                                  .toString(),
+                            );
+
                             if (rua.isNotEmpty) {
                               _enderecoEntrega =
-                              '$rua, $numero${bairro.isNotEmpty ? " - $bairro" : ""}';
+                              '$rua, $numero${bairro.isNotEmpty ? " - $bairro" : ""}${cidade.isNotEmpty ? ", $cidade" : ""}${_enderecoCep.isNotEmpty ? " (CEP: $_enderecoCep)" : ""}';
                             } else {
                               _enderecoEntrega = 'Endereço selecionado';
                             }
@@ -1394,6 +1659,53 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                 if (_carregandoFrete) ...[
                   const SizedBox(height: 8),
                   const LinearProgressIndicator(minHeight: 2),
+                ],
+                // 📍 ALERTA DE COBERTURA (RAIO DE 16 KM)
+                if (_mensagemCoberturaRaio != null && !_carregandoFrete) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _enderecoDentroDoRaio
+                          ? Colors.blue.shade50
+                          : Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _enderecoDentroDoRaio
+                            ? Colors.blue.shade200
+                            : Colors.red.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          _enderecoDentroDoRaio
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline_rounded,
+                          size: 18,
+                          color: _enderecoDentroDoRaio
+                              ? Colors.blue.shade800
+                              : Colors.red.shade800,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _mensagemCoberturaRaio!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: _enderecoDentroDoRaio
+                                  ? FontWeight.normal
+                                  : FontWeight.bold,
+                              color: _enderecoDentroDoRaio
+                                  ? Colors.blue.shade900
+                                  : Colors.red.shade900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -1527,16 +1839,22 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
         const SizedBox(height: 20),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaria,
+            backgroundColor:
+            bloquearPorRaio ? Colors.grey.shade400 : AppColors.primaria,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
           ),
-          onPressed: _avancarEtapa,
-          child: const Text(
-            'Continuar para Pagamento',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          onPressed: bloquearPorRaio ? null : _avancarEtapa,
+          child: Text(
+            bloquearPorRaio
+                ? 'Endereço fora do raio de 16 km'
+                : 'Continuar para Pagamento',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],
@@ -1544,6 +1862,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
   }
 
   Widget _buildEtapaPagamento() {
+    final bool bloquearPorRaio =
+        _tipoEntrega == 'delivery' && !_enderecoDentroDoRaio;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -1668,6 +1989,36 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+        Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.blue.shade200),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.event_available_rounded,
+                color: Colors.blue.shade800,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _mensagemPrevisaoEntrega,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.blue.shade900,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         if (_temItemVariavelPorPeso)
@@ -1809,13 +2160,15 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
         const SizedBox(height: 20),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF15803D),
+            backgroundColor: bloquearPorRaio
+                ? Colors.grey.shade400
+                : const Color(0xFF15803D),
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
           ),
-          onPressed: _processarFinalizacaoPedido,
+          onPressed: bloquearPorRaio ? null : _processarFinalizacaoPedido,
           child: const Text(
             'Finalizar Pedido Agora',
             style: TextStyle(
@@ -1885,7 +2238,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
 
       String enderecoFinal = _tipoEntrega == 'delivery'
           ? _enderecoEntrega
-          : 'Retirada no Box Smart';
+          : 'Retirada no Tescarollo';
 
       final payload = {
         'cliente_id': _clienteIdEfetivo,
@@ -1894,6 +2247,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
         'deseja_cpf_nota': _desejaCpfNota == 'sim',
         'tipo_entrega': _tipoEntrega,
         'endereco_entrega': enderecoFinal,
+        'cep': _enderecoCep,
+        if (_enderecoLat != null) 'latitude': _enderecoLat,
+        if (_enderecoLng != null) 'longitude': _enderecoLng,
         'forma_pagamento': _formaPagamento,
         'troco_para': valorTrocoPara,
         'cupom_codigo': _codigoCupomAplicado,
@@ -1976,6 +2332,22 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     'Seu pedido foi registrado com sucesso e já está sendo preparado.',
                     style: TextStyle(fontSize: 12),
                   ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _mensagemPrevisaoEntrega,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.blue.shade900,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   const Divider(height: 20),
                   _buildReciboLinha(
                     'Valor Total:',
@@ -2021,8 +2393,6 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     backgroundColor: AppColors.primaria,
                   ),
                   onPressed: () {
-                    // Empurra a HomeScreen como base da pilha e abre a ProfileScreen por cima dela,
-                    // garantindo que a seta de "Voltar" apareça no topo da ProfileScreen!
                     Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(
                         builder: (context) => HomeScreen(
@@ -2051,12 +2421,105 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
             ),
           );
         }
+      } else if (response.statusCode == 401) {
+        // 🔒 SESSÃO EXPIRADA: Salva o carrinho atual para o cliente não perder os itens
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final Map<String, int> carrinhoParaSalvar = widget.carrinho.map(
+                (key, value) => MapEntry(key.toString(), value),
+          );
+          final String carrinhoJson = jsonEncode(carrinhoParaSalvar);
+          await prefs.setString('carrinho_salvo', carrinhoJson);
+          if (_clienteIdEfetivo > 0) {
+            await prefs.setString(
+              'carrinho_salvo_$_clienteIdEfetivo',
+              carrinhoJson,
+            );
+          }
+          await prefs.remove('token');
+          await prefs.remove('auth_token');
+        } catch (e) {
+          debugPrint('Erro ao preservar carrinho antes do relogin: $e');
+        }
+
+        if (mounted) {
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: const Row(
+                children: [
+                  Icon(
+                    Icons.lock_clock_rounded,
+                    color: Colors.orange,
+                    size: 28,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Sessão Expirada',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: const Text(
+                'Por segurança, sua sessão expirou após um período de inatividade.\n\nNão se preocupe: seus itens continuam salvos no carrinho! Faça login novamente para concluir a compra.',
+                style: TextStyle(fontSize: 13, height: 1.35),
+              ),
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaria,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(
+                          builder: (_) => const AuthScreen(),
+                        ),
+                            (route) => false,
+                      );
+                    },
+                    child: const Text(
+                      'Fazer Login Novamente',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
       } else {
+        String mensagemErro = response.body;
+        try {
+          final erroJson = jsonDecode(utf8.decode(response.bodyBytes));
+          if (erroJson is Map && erroJson['detail'] != null) {
+            mensagemErro = erroJson['detail'].toString();
+          }
+        } catch (_) {}
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('ERRO AO CRIAR: ${response.body}'),
+              content: Text(mensagemErro),
               backgroundColor: Colors.red,
+              duration: const Duration(seconds: 5),
             ),
           );
         }
