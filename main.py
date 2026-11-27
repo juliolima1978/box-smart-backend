@@ -1521,37 +1521,34 @@ def listar_secoes_admin(db: Session = Depends(get_db)):
 @app.post("/admin/secoes/", status_code=201)
 @app.post("/admin/secoes", status_code=201)
 def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
-    nova_secao = models.SecaoPromocional(
-        titulo=dados.titulo,
-        tipo=dados.tipo,
-        ordem=dados.ordem,
-        ativa=dados.ativa,
-        banner_url=dados.banner_url,
-        categoria_id=dados.categoria_id,
-        acao_tipo=dados.acao_tipo,
-        acao_valor=dados.acao_valor,
-        subtitulo=dados.subtitulo,
-        badge_texto=dados.badge_texto,
-        cor_fundo=dados.cor_fundo,
-        cor_fundo_secundaria=dados.cor_fundo_secundaria,
-        cor_destaque=dados.cor_destaque,
-        cor_texto=dados.cor_texto,
-        banner_topo_url=dados.banner_topo_url,
-        data_fim=dados.data_fim,
-    )
-    
-    if dados.produto_ids:
-        produtos_encontrados = (
-            db.query(models.Produto)
-            .filter(models.Produto.id.in_(dados.produto_ids))
-            .all()
+    try:
+        dados_dict = (
+            dados.model_dump(exclude_unset=True)
+            if hasattr(dados, "model_dump")
+            else dados.dict(exclude_unset=True)
         )
-        nova_secao.produtos = produtos_encontrados
+        produto_ids = dados_dict.pop("produto_ids", []) or []
 
-    db.add(nova_secao)
-    db.commit()
-    db.refresh(nova_secao)
-    return {"mensagem": "Seção criada com sucesso!", "secao_id": nova_secao.id}
+        nova_secao = models.SecaoPromocional()
+        for chave, valor in dados_dict.items():
+            if hasattr(nova_secao, chave):
+                setattr(nova_secao, chave, valor)
+
+        if produto_ids:
+            produtos_encontrados = (
+                db.query(models.Produto)
+                .filter(models.Produto.id.in_(produto_ids))
+                .all()
+            )
+            nova_secao.produtos = produtos_encontrados
+
+        db.add(nova_secao)
+        db.commit()
+        db.refresh(nova_secao)
+        return {"mensagem": "Seção criada com sucesso!", "secao_id": nova_secao.id}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Erro ao criar seção: {str(e)}")
 
 @app.put("/admin/secoes/{secao_id}")
 @app.put("/admin/secoes/{secao_id}/")
