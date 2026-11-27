@@ -936,8 +936,17 @@ class SecaoPromocionalBase(BaseModel):
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None   
     acao_valor: Optional[str] = None
+    # Campos da Campanha Temática
+    subtitulo: Optional[str] = None
+    badge_texto: Optional[str] = None
+    cor_fundo: Optional[str] = None
+    cor_fundo_secundaria: Optional[str] = None
+    cor_destaque: Optional[str] = None
+    cor_texto: Optional[str] = None
+    banner_topo_url: Optional[str] = None
+    data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = []
-
+    
 class SecaoPromocionalUpdate(BaseModel):
     titulo: Optional[str] = None
     tipo: Optional[str] = None
@@ -947,6 +956,15 @@ class SecaoPromocionalUpdate(BaseModel):
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None   
     acao_valor: Optional[str] = None
+    # Campos da Campanha Temática
+    subtitulo: Optional[str] = None
+    badge_texto: Optional[str] = None
+    cor_fundo: Optional[str] = None
+    cor_fundo_secundaria: Optional[str] = None
+    cor_destaque: Optional[str] = None
+    cor_texto: Optional[str] = None
+    banner_topo_url: Optional[str] = None
+    data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = None
 
 class ProdutoCreate(BaseModel):
