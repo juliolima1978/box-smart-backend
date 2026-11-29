@@ -1,12 +1,12 @@
+import 'dart:convert';
 import 'package:box_smart_portal/relatorio_curva_abc_tab.dart';
 import 'package:box_smart_portal/relatorio_recorrencia_tab.dart';
-import 'package:box_smart_portal/separacao_checklist_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_pedidos_screen.dart';
-import 'admin_frete_screen.dart'; // 🌟 Import da tela de Gestão de Frete
-import 'configuracoes_appbar_screen.dart'; // 🌟 Import da nova tela de Configuração da AppBar
+import 'admin_frete_screen.dart';
+import 'configuracoes_appbar_screen.dart';
 import 'fila_pedidos_separador_screen.dart';
 import 'gerenciar_produtos_tab.dart';
 import 'gerenciar_categorias_tab.dart';
@@ -23,6 +23,7 @@ import 'gerenciar_cupons_tab.dart';
 
 class MenuItemPortal {
   final String label;
+  final String grupo;
   final IconData icon;
   final IconData selectedIcon;
   final Widget tela;
@@ -30,6 +31,7 @@ class MenuItemPortal {
 
   MenuItemPortal({
     required this.label,
+    required this.grupo,
     required this.icon,
     required this.selectedIcon,
     required this.tela,
@@ -56,9 +58,10 @@ class AdminPortalScreen extends StatefulWidget {
 class _AdminPortalScreenState extends State<AdminPortalScreen> {
   int _indiceSelecionado = 0;
   List<MenuItemPortal> _menuFiltrado = [];
+  bool _carregandoSessao = true;
 
-  String _nomeGestor = 'Usuário';
-  String _cargoGestor = 'separador';
+  String _nomeGestor = 'Gestor';
+  String _cargoGestor = 'admin';
   String _iniciais = 'BS';
 
   @override
@@ -67,154 +70,249 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
     _carregarDadosERegistrarMenus();
   }
 
+  /// Decodifica o payload do JWT para recuperar nome/perfil mesmo se o SharedPreferences
+  /// tiver sido limpo ou perdido após inatividade no navegador.
+  Map<String, dynamic> _decodificarJwt(String token) {
+    try {
+      final partes = token.split('.');
+      if (partes.length != 3) return {};
+      String payload = partes[1].replaceAll('-', '+').replaceAll('_', '/');
+      switch (payload.length % 4) {
+        case 2:
+          payload += '==';
+          break;
+        case 3:
+          payload += '=';
+          break;
+      }
+      final decoded = utf8.decode(base64Decode(payload));
+      final map = jsonDecode(decoded);
+      if (map is Map<String, dynamic>) return map;
+    } catch (_) {}
+    return {};
+  }
+
   Future<void> _carregarDadosERegistrarMenus() async {
     final prefs = await SharedPreferences.getInstance();
-    final nome = prefs.getString('user_nome') ?? prefs.getString('nome') ?? 'Usuário Operacional';
-    final cargo = (prefs.getString('user_perfil') ?? prefs.getString('perfil') ?? 'separador').toLowerCase();
+    final jwtData = _decodificarJwt(widget.token);
+
+    // 1. Recupera o nome com prioridade: SharedPreferences -> widget -> JWT -> fallback
+    String nomeSalvo = (prefs.getString('user_nome') ??
+        prefs.getString('nome') ??
+        '')
+        .trim();
+    if (nomeSalvo.isEmpty || nomeSalvo == 'Usuário Operacional') {
+      final nomeJwt = (jwtData['nome'] ?? jwtData['name'] ?? '').toString().trim();
+      if (nomeJwt.isNotEmpty) {
+        nomeSalvo = nomeJwt;
+      } else if (widget.nomeUsuario.trim().isNotEmpty &&
+          widget.nomeUsuario != 'Gestor') {
+        nomeSalvo = widget.nomeUsuario.trim();
+      } else {
+        nomeSalvo = 'Administrador';
+      }
+    }
+
+    // 2. Recupera o cargo/perfil com fallback seguro via JWT para nunca rebaixar um Admin
+    String cargoSalvo = (prefs.getString('user_perfil') ??
+        prefs.getString('perfil') ??
+        prefs.getString('cargo') ??
+        '')
+        .trim()
+        .toLowerCase();
+
+    if (cargoSalvo.isEmpty) {
+      final cargoJwt = (jwtData['perfil'] ??
+          jwtData['role'] ??
+          jwtData['cargo'] ??
+          jwtData['tipo'] ??
+          '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      if (cargoJwt.isNotEmpty) {
+        cargoSalvo = cargoJwt;
+      } else if (jwtData['is_admin'] == true) {
+        cargoSalvo = 'admin';
+      } else {
+        // Se entrou no AdminPortalScreen com token válido e sem restrição explícita
+        cargoSalvo = 'admin';
+      }
+    }
+
+    // Regrava no SharedPreferences para garantir persistência nas próximas recargas
+    await prefs.setString('user_nome', nomeSalvo);
+    await prefs.setString('user_perfil', cargoSalvo);
+    if (widget.token.isNotEmpty) {
+      await prefs.setString('token', widget.token);
+    }
 
     final todosOsMenus = [
+      // GRUPO: OPERAÇÃO
       MenuItemPortal(
         label: 'Métricas',
-        icon: Icons.insert_chart_outlined,
-        selectedIcon: Icons.insert_chart,
+        grupo: 'OPERAÇÃO',
+        icon: Icons.analytics_outlined,
+        selectedIcon: Icons.analytics_rounded,
         tela: AdminDashboardScreen(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Pedidos',
+        grupo: 'OPERAÇÃO',
         icon: Icons.receipt_long_outlined,
-        selectedIcon: Icons.receipt_long,
+        selectedIcon: Icons.receipt_long_rounded,
         tela: AdminPedidosScreen(baseUrl: widget.baseUrl, token: widget.token),
-        perfisPermitidos: ['admin', 'gestor'],
-      ),
-      // 🌟 NOVO MENU: Gestão de Taxa de Entrega e Promoções de Frete
-      MenuItemPortal(
-        label: 'Taxa & Frete',
-        icon: Icons.local_shipping_outlined,
-        selectedIcon: Icons.local_shipping,
-        tela: AdminFreteScreen(baseUrl: widget.baseUrl, token: widget.token),
-        perfisPermitidos: ['admin', 'gestor'],
-      ),
-      // 🌟 NOVO MENU: Personalização da AppBar do Aplicativo
-      MenuItemPortal(
-        label: 'Visual App',
-        icon: Icons.web_rounded,
-        selectedIcon: Icons.web,
-        tela: ConfiguracoesAppBarScreen(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Separação',
+        grupo: 'OPERAÇÃO',
         icon: Icons.inventory_outlined,
-        selectedIcon: Icons.inventory,
+        selectedIcon: Icons.inventory_rounded,
         tela: FilaPedidosSeparadorScreen(
           baseUrl: widget.baseUrl,
           token: widget.token,
-          nomeSeparador: nome,
+          nomeSeparador: nomeSalvo,
         ),
         perfisPermitidos: ['admin', 'gestor', 'separador'],
       ),
       MenuItemPortal(
         label: 'Entregas',
+        grupo: 'OPERAÇÃO',
         icon: Icons.delivery_dining_outlined,
-        selectedIcon: Icons.delivery_dining,
+        selectedIcon: Icons.delivery_dining_rounded,
         tela: EntregadorScreen(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor', 'entregador'],
       ),
       MenuItemPortal(
+        label: 'Taxa & Frete',
+        grupo: 'OPERAÇÃO',
+        icon: Icons.local_shipping_outlined,
+        selectedIcon: Icons.local_shipping_rounded,
+        tela: AdminFreteScreen(baseUrl: widget.baseUrl, token: widget.token),
+        perfisPermitidos: ['admin', 'gestor'],
+      ),
+
+      // GRUPO: CATÁLOGO & VITRINE
+      MenuItemPortal(
         label: 'Produtos',
+        grupo: 'CATÁLOGO & VITRINE',
         icon: Icons.inventory_2_outlined,
-        selectedIcon: Icons.inventory_2,
+        selectedIcon: Icons.inventory_2_rounded,
         tela: GerenciarProdutosTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Categorias',
+        grupo: 'CATÁLOGO & VITRINE',
         icon: Icons.category_outlined,
-        selectedIcon: Icons.category,
+        selectedIcon: Icons.category_rounded,
         tela: GerenciarCategoriasTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Subcategorias',
-        icon: Icons.subdirectory_arrow_right_outlined,
-        selectedIcon: Icons.subdirectory_arrow_right,
+        grupo: 'CATÁLOGO & VITRINE',
+        icon: Icons.subdirectory_arrow_right_rounded,
+        selectedIcon: Icons.subdirectory_arrow_right_rounded,
         tela: GerenciarSubcategoriasTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Banners',
+        grupo: 'CATÁLOGO & VITRINE',
         icon: Icons.view_carousel_outlined,
-        selectedIcon: Icons.view_carousel,
+        selectedIcon: Icons.view_carousel_rounded,
         tela: GerenciarBannersTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Seções',
-        icon: Icons.dashboard_outlined,
-        selectedIcon: Icons.dashboard,
+        grupo: 'CATÁLOGO & VITRINE',
+        icon: Icons.dashboard_customize_outlined,
+        selectedIcon: Icons.dashboard_customize_rounded,
         tela: GerenciarSecoesTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
+        label: 'Visual App',
+        grupo: 'CATÁLOGO & VITRINE',
+        icon: Icons.palette_outlined,
+        selectedIcon: Icons.palette_rounded,
+        tela: ConfiguracoesAppBarScreen(baseUrl: widget.baseUrl, token: widget.token),
+        perfisPermitidos: ['admin', 'gestor'],
+      ),
+
+      // GRUPO: MARKETING & FIDELIDADE
+      MenuItemPortal(
+        label: 'Cupons',
+        grupo: 'MARKETING',
+        icon: Icons.local_offer_outlined,
+        selectedIcon: Icons.local_offer_rounded,
+        tela: GerenciarCuponsTab(baseUrl: widget.baseUrl, token: widget.token),
+        perfisPermitidos: ['admin', 'gestor'],
+      ),
+      MenuItemPortal(
+        label: 'Campanhas',
+        grupo: 'MARKETING',
+        icon: Icons.campaign_outlined,
+        selectedIcon: Icons.campaign_rounded,
+        tela: GerenciarNotificacoesTab(baseUrl: widget.baseUrl, token: widget.token),
+        perfisPermitidos: ['admin', 'gestor'],
+      ),
+      MenuItemPortal(
+        label: 'Box Prime',
+        grupo: 'MARKETING',
+        icon: Icons.workspace_premium_outlined,
+        selectedIcon: Icons.workspace_premium_rounded,
+        tela: BoxPrimeAdminScreen(baseUrl: widget.baseUrl, token: widget.token),
+        perfisPermitidos: ['admin', 'gestor'],
+      ),
+
+      // GRUPO: INTELIGÊNCIA & EQUIPE
+      MenuItemPortal(
         label: 'Vendas p/ Bairro',
+        grupo: 'RELATÓRIOS & EQUIPE',
         icon: Icons.map_outlined,
-        selectedIcon: Icons.map,
+        selectedIcon: Icons.map_rounded,
         tela: RelatorioVendasBairroTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Retenção',
-        icon: Icons.repeat_outlined,
-        selectedIcon: Icons.repeat_rounded,
+        grupo: 'RELATÓRIOS & EQUIPE',
+        icon: Icons.repeat_rounded,
+        selectedIcon: Icons.repeat_on_rounded,
         tela: RelatorioRecorrenciaTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
         label: 'Curva ABC',
+        grupo: 'RELATÓRIOS & EQUIPE',
         icon: Icons.pie_chart_outline_rounded,
         selectedIcon: Icons.pie_chart_rounded,
         tela: RelatorioCurvaAbcTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
-        label: 'Box Prime',
-        icon: Icons.star_outline_rounded,
-        selectedIcon: Icons.star_rounded,
-        tela: BoxPrimeAdminScreen(baseUrl: widget.baseUrl, token: widget.token),
-        perfisPermitidos: ['admin', 'gestor'],
-      ),
-      MenuItemPortal(
-        label: 'Cupons',
-        icon: Icons.local_offer_outlined,
-        selectedIcon: Icons.local_offer,
-        tela: GerenciarCuponsTab(baseUrl: widget.baseUrl, token: widget.token),
-        perfisPermitidos: ['admin', 'gestor'],
-      ),
-      MenuItemPortal(
-        label: 'Campanhas',
-        icon: Icons.campaign_outlined,
-        selectedIcon: Icons.campaign,
-        tela: GerenciarNotificacoesTab(baseUrl: widget.baseUrl, token: widget.token),
-        perfisPermitidos: ['admin', 'gestor'],
-      ),
-      MenuItemPortal(
-        label: 'Perfis',
-        icon: Icons.person_3_outlined,
-        selectedIcon: Icons.person_3,
+        label: 'Perfis & Acesso',
+        grupo: 'RELATÓRIOS & EQUIPE',
+        icon: Icons.admin_panel_settings_outlined,
+        selectedIcon: Icons.admin_panel_settings_rounded,
         tela: GerenciarUsuariosTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
     ];
 
     final menuFiltrado = todosOsMenus.where((item) {
-      if (cargo == 'admin' || cargo == 'gestor') return true;
-      return item.perfisPermitidos.contains(cargo);
+      if (cargoSalvo == 'admin' || cargoSalvo == 'gestor') return true;
+      return item.perfisPermitidos.contains(cargoSalvo);
     }).toList();
 
     String iniciais = 'BS';
-    if (nome.isNotEmpty && nome != 'Usuário') {
-      List<String> partes = nome.trim().split(' ');
+    if (nomeSalvo.isNotEmpty) {
+      final partes = nomeSalvo.trim().split(RegExp(r'\s+'));
       if (partes.length > 1) {
         iniciais = '${partes[0][0]}${partes[1][0]}'.toUpperCase();
       } else if (partes.isNotEmpty) {
@@ -222,14 +320,29 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
       }
     }
 
+    // Restaura a última aba aberta caso o navegador tenha recarregado após inatividade
+    final ultimoIndice = prefs.getInt('portal_ultimo_indice') ?? 0;
+    final indiceSeguro =
+    (ultimoIndice >= 0 && ultimoIndice < menuFiltrado.length) ? ultimoIndice : 0;
+
     if (!mounted) return;
     setState(() {
-      _nomeGestor = nome;
-      _cargoGestor = cargo;
+      _nomeGestor = nomeSalvo;
+      _cargoGestor = cargoSalvo;
       _iniciais = iniciais;
       _menuFiltrado = menuFiltrado;
-      _indiceSelecionado = 0;
+      _indiceSelecionado = indiceSeguro;
+      _carregandoSessao = false;
     });
+  }
+
+  Future<void> _selecionarMenu(int index, bool isMobile) async {
+    setState(() => _indiceSelecionado = index);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('portal_ultimo_indice', index);
+    if (isMobile && mounted) {
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _fazerLogout() async {
@@ -241,22 +354,24 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
           children: [
             Icon(Icons.logout_rounded, color: Colors.redAccent),
             SizedBox(width: 10),
-            Text('Sair do Sistema'),
+            Text('Sair do Sistema', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         content: const Text('Deseja realmente encerrar sua sessão no painel?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+            child: const Text('Cancelar', style: TextStyle(color: Color(0xFF64748B))),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
+              backgroundColor: Colors.red.shade600,
+              foregroundColor: Colors.white,
+              elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sair', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Sair', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -278,135 +393,340 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
     }
   }
 
+  Color _corBadgeCargo(String cargo) {
+    switch (cargo) {
+      case 'admin':
+      case 'gestor':
+        return const Color(0xFF2563EB);
+      case 'separador':
+        return const Color(0xFFD97706);
+      case 'entregador':
+        return const Color(0xFF059669);
+      default:
+        return const Color(0xFF475569);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_menuFiltrado.isEmpty) {
+    if (_carregandoSessao || _menuFiltrado.isEmpty) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        backgroundColor: Color(0xFFF8FAFC),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFF1E3A8A)),
+        ),
       );
     }
 
+    final itemAtivo = _menuFiltrado[_indiceSelecionado];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 800;
+        final isMobile = constraints.maxWidth < 900;
 
-        final appBar = AppBar(
-          backgroundColor: Colors.white,
-          elevation: 1,
-          shadowColor: Colors.black12,
-          iconTheme: const IconThemeData(color: Color(0xFF1E293B)),
-          title: Row(
+        final topBar = Container(
+          height: 68,
+          padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+          ),
+          child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  isMobile ? 'Painel Gestor' : 'Painel Operacional',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                    color: Color(0xFF1E293B),
+              if (isMobile)
+                Builder(
+                  builder: (ctx) => IconButton(
+                    icon: const Icon(Icons.menu_rounded, color: Color(0xFF0F172A)),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
-                  overflow: TextOverflow.ellipsis,
+                ),
+              // Breadcrumb e Título dinâmico da tela atual
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  itemAtivo.selectedIcon,
+                  color: const Color(0xFF1D4ED8),
+                  size: 20,
                 ),
               ),
-              if (!isMobile) const SizedBox(width: 12),
-              if (!isMobile)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Box Smart Management',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!isMobile)
+                      Text(
+                        itemAtivo.grupo,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    Text(
+                      itemAtivo.label,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        color: Color(0xFF0F172A),
+                        letterSpacing: -0.3,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              // Pill do Usuário Logado + Cargo
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 15,
+                      backgroundColor: _corBadgeCargo(_cargoGestor),
+                      child: Text(
+                        _iniciais,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 10),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _nomeGestor,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: _corBadgeCargo(_cargoGestor).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              _cargoGestor.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: _corBadgeCargo(_cargoGestor),
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Encerrar Sessão',
+                child: InkWell(
+                  onTap: _fazerLogout,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: const Icon(
+                      Icons.logout_rounded,
+                      color: Color(0xFFDC2626),
+                      size: 19,
+                    ),
                   ),
                 ),
+              ),
             ],
           ),
-          actions: [
-            if (!isMobile)
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: const Color(0xFF1E3A8A),
-                    child: Text(_iniciais, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_nomeGestor, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B))),
-                      Text(_cargoGestor.toUpperCase(), style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                  const SizedBox(width: 16),
-                  const SizedBox(height: 24, child: VerticalDivider(color: Color(0xFFCBD5E1), width: 1)),
-                ],
-              ),
-            IconButton(
-              icon: const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 22),
-              tooltip: 'Sair do Sistema',
-              onPressed: _fazerLogout,
-            ),
-            const SizedBox(width: 8),
-          ],
         );
 
         Widget buildMenuLateral() {
+          String? grupoAtual;
+          final List<Widget> itensSidebar = [];
+
+          for (int i = 0; i < _menuFiltrado.length; i++) {
+            final item = _menuFiltrado[i];
+            final selecionado = i == _indiceSelecionado;
+
+            if (item.grupo != grupoAtual) {
+              grupoAtual = item.grupo;
+              itensSidebar.add(
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 18, 16, 6),
+                  child: Text(
+                    grupoAtual,
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            itensSidebar.add(
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _selecionarMenu(i, isMobile),
+                    borderRadius: BorderRadius.circular(10),
+                    hoverColor: const Color(0xFF1E293B),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: selecionado
+                            ? const Color(0xFF2563EB).withValues(alpha: 0.18)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selecionado
+                              ? const Color(0xFF3B82F6).withValues(alpha: 0.45)
+                              : Colors.transparent,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            selecionado ? item.selectedIcon : item.icon,
+                            size: 20,
+                            color: selecionado
+                                ? const Color(0xFF60A5FA)
+                                : const Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              item.label,
+                              style: TextStyle(
+                                color: selecionado
+                                    ? Colors.white
+                                    : const Color(0xFFCBD5E1),
+                                fontWeight: selecionado
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                fontSize: 13.5,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (selecionado)
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF60A5FA),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
           return Container(
-            width: 110,
-            decoration: const BoxDecoration(color: Color(0xFF0F172A)),
+            width: 245,
+            decoration: const BoxDecoration(
+              color: Color(0xFF0F172A),
+              border: Border(right: BorderSide(color: Color(0xFF1E293B))),
+            ),
             child: Column(
               children: [
+                // Cabeçalho da Marca
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Column(
+                  height: 68,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
+                  ),
+                  child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E3A8A),
-                          borderRadius: BorderRadius.circular(12),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                        child: const Icon(Icons.storefront, color: Colors.white, size: 24),
+                        child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 20),
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'BOX SMART',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1.2),
+                      const SizedBox(width: 12),
+                      const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'BOX SMART',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          Text(
+                            'Management Portal',
+                            style: TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const Divider(color: Color(0xFF334155), height: 1),
+                // Lista de Menus por Categoria
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: IntrinsicHeight(
-                      child: NavigationRail(
-                        backgroundColor: Colors.transparent,
-                        minWidth: 110,
-                        indicatorColor: const Color(0xFF1E3A8A).withOpacity(0.5),
-                        selectedIndex: _indiceSelecionado,
-                        onDestinationSelected: (int index) {
-                          setState(() => _indiceSelecionado = index);
-                          if (isMobile) Navigator.pop(context);
-                        },
-                        labelType: NavigationRailLabelType.all,
-                        selectedIconTheme: const IconThemeData(color: Colors.white, size: 24),
-                        unselectedIconTheme: const IconThemeData(color: Color(0xFF94A3B8), size: 22),
-                        selectedLabelTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11),
-                        unselectedLabelTextStyle: const TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500, fontSize: 11),
-                        destinations: _menuFiltrado.map((item) {
-                          return NavigationRailDestination(
-                            icon: Icon(item.icon),
-                            selectedIcon: Icon(item.selectedIcon),
-                            label: Text(item.label),
-                          );
-                        }).toList(),
-                      ),
-                    ),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    children: itensSidebar,
                   ),
                 ),
               ],
@@ -420,38 +740,49 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
               ],
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: _menuFiltrado[_indiceSelecionado].tela,
+              child: itemAtivo.tela,
             ),
           );
         }
 
         if (isMobile) {
           return Scaffold(
-            backgroundColor: const Color(0xFFF8FAFC),
-            appBar: appBar,
+            backgroundColor: const Color(0xFFF1F5F9),
             drawer: Drawer(
+              backgroundColor: const Color(0xFF0F172A),
               child: buildMenuLateral(),
             ),
-            body: buildConteudoAtivo(),
+            body: SafeArea(
+              child: Column(
+                children: [
+                  topBar,
+                  Expanded(child: buildConteudoAtivo()),
+                ],
+              ),
+            ),
           );
         }
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
+          backgroundColor: const Color(0xFFF1F5F9),
           body: Row(
             children: [
               buildMenuLateral(),
               Expanded(
                 child: Column(
                   children: [
-                    SizedBox(height: 65, child: appBar),
+                    topBar,
                     Expanded(child: buildConteudoAtivo()),
                   ],
                 ),

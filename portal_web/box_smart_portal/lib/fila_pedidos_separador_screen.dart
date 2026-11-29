@@ -2,11 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
-
-import 'login_admin_screen.dart';
 
 class FilaPedidosSeparadorScreen extends StatefulWidget {
   final String baseUrl;
@@ -66,6 +63,116 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
   }
 
   // ==========================================
+  // ⚖️ FORMATAÇÃO INTELIGENTE DE QUANTIDADE E PESO
+  // ==========================================
+  String _formatarNumeroLimpo(double valor) {
+    if (valor % 1 == 0) {
+      return valor.toInt().toString();
+    }
+    return valor
+        .toStringAsFixed(3)
+        .replaceAll(RegExp(r'0*$'), '')
+        .replaceAll(RegExp(r'\.$'), '')
+        .replaceAll('.', ',');
+  }
+
+  Map<String, dynamic> _descreverQuantidadeItem(Map<String, dynamic> item) {
+
+    double? _estimarPesoMedioPorNome(String nomeProduto) {
+      final nome = nomeProduto.toLowerCase();
+      if (nome.contains('goiaba')) return 0.35;
+      if (nome.contains('maçã') || nome.contains('maca')) return 0.18;
+      if (nome.contains('pão francês') || nome.contains('pao frances')) return 0.05;
+      if (nome.contains('banana')) return 0.15;
+      if (nome.contains('tomate')) return 0.15;
+      if (nome.contains('cebola')) return 0.15;
+      if (nome.contains('batata')) return 0.18;
+      if (nome.contains('laranja')) return 0.20;
+      if (nome.contains('limão') || nome.contains('limao')) return 0.10;
+      if (nome.contains('mamão') || nome.contains('mamao')) return 0.80;
+      if (nome.contains('manga')) return 0.40;
+      if (nome.contains('abacate')) return 0.45;
+      if (nome.contains('cenoura')) return 0.15;
+      if (nome.contains('chuchu')) return 0.25;
+      if (nome.contains('pimentão') || nome.contains('pimentao')) return 0.18;
+      return null;
+    }
+
+
+    final double quantidade = (item['quantidade'] as num?)?.toDouble() ?? 1.0;
+    final String unidade = (item['unidade'] ?? item['produto_unidade'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    final num? unidadesRaw = (item['unidades'] ??
+        item['quantidade_unidades'] ??
+        item['qtd_unidades']) as num?;
+    final num? pesoMedioRaw = (item['peso_medio_unidade'] ??
+        item['peso_unitario'] ??
+        item['peso_unidade']) as num?;
+
+    final double? pesoMedioEfetivo = pesoMedioRaw != null && pesoMedioRaw > 0
+        ? pesoMedioRaw.toDouble()
+        : _estimarPesoMedioPorNome((item['nome'] ?? '').toString());
+
+    final num? pesoEstimadoRaw =
+    (item['peso_estimado'] ?? item['peso_total']) as num?;
+
+    final bool ehPesavel = unidade == 'kg' ||
+        unidade == 'g' ||
+        unidade == 'gr' ||
+        item['pesavel'] == true ||
+        item['venda_por_peso'] == true ||
+        (quantidade % 1 != 0);
+
+    // Caso 1: Backend já envia unidades explícitas + peso (ex: unidades: 3, quantidade: 1.05 kg)
+    if (unidadesRaw != null && unidadesRaw > 0) {
+      final int un = unidadesRaw.toInt();
+      final double pesoKg = pesoEstimadoRaw?.toDouble() ?? quantidade;
+      final String pesoStr = _formatarNumeroLimpo(pesoKg);
+      return {
+        'textoPrincipal': '$un ${un == 1 ? 'un' : 'un'} (~$pesoStr kg)',
+        'ehPesavel': true,
+      };
+    }
+
+    // Caso 2: Produto pesável onde quantidade representa o peso total e existe peso_med?io_unidade
+    if (ehPesavel && pesoMedioEfetivo != null && pesoMedioEfetivo > 0) {
+      final int unEstimada = (quantidade / pesoMedioRaw!.toDouble()).round();
+      final String pesoStr = _formatarNumeroLimpo(quantidade);
+      if (unEstimada >= 1) {
+        return {
+          'textoPrincipal': '$unEstimada un (~$pesoStr kg)',
+          'ehPesavel': true,
+        };
+      }
+    }
+
+    // Caso 3: Produto pesável fracionado ou em kg sem contagem de unidades
+    if (ehPesavel) {
+      final String sufixo = (unidade == 'g' || unidade == 'gr') ? 'g' : 'kg';
+      final String pesoStr = _formatarNumeroLimpo(quantidade);
+      return {
+        'textoPrincipal': '$pesoStr $sufixo',
+        'ehPesavel': true,
+      };
+    }
+
+    // Caso 4: Produto unitário comum
+    final String qtdStr = _formatarNumeroLimpo(quantidade);
+    return {
+      'textoPrincipal': '$qtdStr un',
+      'ehPesavel': false,
+    };
+
+
+
+
+
+  }
+
+  // ==========================================
   // 🔄 CARREGAR PEDIDOS E ALERTA SONORO
   // ==========================================
   Future<void> _carregarPedidos({bool silencioso = false}) async {
@@ -82,13 +189,15 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
 
         final pendentes = todos.where((p) => p['status'] == 'PENDENTE').toList();
         final emSeparacao = todos.where((p) => p['status'] == 'EM_SEPARACAO').toList();
-        final concluidos = todos.where((p) => [
+        final concluidos = todos
+            .where((p) => [
           'SEPARADO',
           'SAIU_PARA_ENTREGA',
           'ENTREGUE',
           'CONCLUIDO',
           'CANCELADO'
-        ].contains(p['status'])).toList();
+        ].contains(p['status']))
+            .toList();
 
         if (silencioso && pendentes.length > _quantidadeAnteriorPendentes) {
           _tocarAlertaSonoro();
@@ -132,13 +241,14 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
             const Icon(Icons.notifications_active_rounded, color: Colors.amber),
             const SizedBox(width: 10),
             Text(
-              '🎉 $novos novo(s) pedido(s) aguardando separação!',
+              '$novos novo(s) pedido(s) aguardando separação!',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),
         backgroundColor: const Color(0xFF0F172A),
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         duration: const Duration(seconds: 4),
       ),
     );
@@ -147,9 +257,10 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
   // ==========================================
   // 💬 WHATSAPP CLIENTE
   // ==========================================
-  Future<void> _abrirWhatsAppCliente(Map<String, dynamic> pedido, {String? itemFaltanteNome}) async {
+  Future<void> _abrirWhatsAppCliente(Map<String, dynamic> pedido,
+      {String? itemFaltanteNome}) async {
     final cliente = pedido['cliente'] ?? {};
-    final telefone = cliente['telefone'] ?? '';
+    final telefone = (cliente['telefone'] ?? pedido['cliente_telefone'] ?? '').toString();
     final nomeCliente = pedido['cliente_nome'] ?? 'Cliente';
     final int pedidoId = pedido['id'];
 
@@ -158,6 +269,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         const SnackBar(
           content: Text('Telefone do cliente não cadastrado.'),
           backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
         ),
       );
       return;
@@ -173,17 +285,15 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     final url = Uri.parse('https://wa.me/$numFormatado?text=${Uri.encodeComponent(textoMensagem)}');
 
     try {
-      await launchUrl(
-        url,
-        mode: LaunchMode.externalApplication,
-      );
+      await launchUrl(url, mode: LaunchMode.externalApplication);
     } catch (e) {
       debugPrint('Erro ao abrir o WhatsApp: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Não foi possível abrir o WhatsApp. Verifique se o aplicativo está instalado.'),
+            content: Text('Não foi possível abrir o WhatsApp.'),
             backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -224,8 +334,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                     ? 'Pedido #$pedidoId movido para Em Separação!'
                     : 'Pedido #$pedidoId atualizado para $novoStatus!',
               ),
-              backgroundColor: Colors.green.shade700,
+              backgroundColor: const Color(0xFF059669),
               behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
           );
         }
@@ -271,119 +382,145 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const Icon(Icons.inventory_rounded, color: Colors.amber),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Fila de Separação', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                  Text('Operador: ${widget.nomeSeparador}', style: const TextStyle(fontSize: 11, color: Colors.white70), overflow: TextOverflow.ellipsis),
-                ],
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
-        // 🌟 BOTÃO DE LOGOUT ADICIONADO AQUI
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-            tooltip: 'Sair da Conta',
-            onPressed: () async {
-              // Confirmação antes de sair (opcional, mas recomendado)
-              final bool? confirmar = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Encerrar Sessão'),
-                  content: const Text('Deseja realmente sair do aplicativo?'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancelar'),
-                    ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Sair', style: TextStyle(color: Colors.white)),
-                    ),
-                  ],
-                ),
-              );
-
-              if (confirmar == true) {
-                // Limpa as credenciais salvas localmente
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.clear();
-
-                if (!context.mounted) return;
-
-                // Redireciona para a tela de login limpando o histórico de navegação
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => LoginAdminScreen(baseUrl: widget.baseUrl),
-                  ),
-                      (route) => false,
-                );
-              }
-            },
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.amber,
-          labelColor: Colors.amber,
-          unselectedLabelColor: Colors.white70,
-          isScrollable: true,
-          tabs: [
-            Tab(text: 'Pendentes (${pendentesFiltrados.length})'),
-            Tab(text: 'Em Separação (${emSeparacaoFiltrados.length})'),
-            Tab(text: 'Concluídos (${concluidosFiltrados.length})'),
-          ],
-        ),
-      ),
-      body: _carregando
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
+      body: Column(
         children: [
+          // CABEÇALHO INTERNO + ABAS + BUSCA
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: TextField(
-              controller: _buscaController,
-              onChanged: (val) {
-                setState(() => _termoBusca = val);
-              },
-              decoration: InputDecoration(
-                hintText: 'Buscar #Pedido, Cliente ou Produto...',
-                hintStyle: const TextStyle(fontSize: 12),
-                prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF1E293B), size: 20),
-                suffixIcon: _termoBusca.isNotEmpty
-                    ? IconButton(
-                  icon: const Icon(Icons.clear_rounded, size: 18),
-                  onPressed: () {
-                    _buscaController.clear();
-                    setState(() => _termoBusca = '');
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isCompact = constraints.maxWidth < 760;
+
+                    final tabsWidget = Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: TabBar(
+                        controller: _tabController,
+                        isScrollable: isCompact,
+                        dividerColor: Colors.transparent,
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        indicator: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        labelColor: const Color(0xFF0F172A),
+                        unselectedLabelColor: const Color(0xFF64748B),
+                        labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                        tabs: [
+                          _buildTabItem('Pendentes', pendentesFiltrados.length, const Color(0xFFD97706)),
+                          _buildTabItem('Em Separação', emSeparacaoFiltrados.length, const Color(0xFF2563EB)),
+                          _buildTabItem('Concluídos', concluidosFiltrados.length, const Color(0xFF059669)),
+                        ],
+                      ),
+                    );
+
+                    final searchWidget = SizedBox(
+                      height: 42,
+                      child: TextField(
+                        controller: _buscaController,
+                        onChanged: (val) => setState(() => _termoBusca = val),
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                        decoration: InputDecoration(
+                          hintText: 'Buscar #Pedido, Cliente ou Produto...',
+                          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 20),
+                          suffixIcon: _termoBusca.isNotEmpty
+                              ? IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
+                            onPressed: () {
+                              _buscaController.clear();
+                              setState(() => _termoBusca = '');
+                            },
+                          )
+                              : null,
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+                          ),
+                        ),
+                      ),
+                    );
+
+                    final refreshButton = Tooltip(
+                      message: 'Atualizar fila agora',
+                      child: InkWell(
+                        onTap: () => _carregarPedidos(),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 42,
+                          width: 42,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: const Icon(Icons.refresh_rounded, color: Color(0xFF334155), size: 20),
+                        ),
+                      ),
+                    );
+
+                    if (isCompact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          tabsWidget,
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(child: searchWidget),
+                              const SizedBox(width: 8),
+                              refreshButton,
+                            ],
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(flex: 5, child: tabsWidget),
+                        const SizedBox(width: 16),
+                        Expanded(flex: 4, child: searchWidget),
+                        const SizedBox(width: 10),
+                        refreshButton,
+                      ],
+                    );
                   },
-                )
-                    : null,
-                filled: true,
-                fillColor: const Color(0xFFF1F5F9),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
                 ),
-              ),
+              ],
             ),
           ),
+
+          // CONTEÚDO DAS ABAS
           Expanded(
-            child: TabBarView(
+            child: _carregando
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB)))
+                : TabBarView(
               controller: _tabController,
               children: [
                 _buildListaPedidos(pendentesFiltrados, podeIniciar: true, podeFinalizar: false),
@@ -397,8 +534,37 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     );
   }
 
+  Widget _buildTabItem(String titulo, int count, Color badgeColor) {
+    return Tab(
+      height: 36,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(titulo),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: badgeColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: badgeColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ==========================================
-  // CONSTRUTOR DA LISTA DE CARDS RESPONSIVA
+  // CONSTRUTOR DA LISTA DE CARDS
   // ==========================================
   Widget _buildListaPedidos(
       List<dynamic> lista, {
@@ -413,14 +579,21 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.assignment_turned_in_outlined, size: 50, color: Colors.grey.shade400),
-              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(Icons.inventory_2_outlined, size: 42, color: Color(0xFF94A3B8)),
+              ),
+              const SizedBox(height: 14),
               Text(
                 _termoBusca.isNotEmpty
                     ? 'Nenhum pedido encontrado para "$_termoBusca".'
-                    : 'Nenhum pedido nesta aba no momento.',
+                    : 'Nenhum pedido nesta etapa no momento.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 14, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -429,7 +602,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       itemCount: lista.length,
       itemBuilder: (context, index) {
         final pedido = lista[index];
@@ -455,472 +628,659 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
           itensPorCategoria.putIfAbsent(cat, () => []).add(item);
         }
 
-        // Variáveis de Troco em Dinheiro
         final String formaPagamento = (pedido['forma_pagamento'] ?? '').toString();
         final double trocoPara = (pedido['troco_para'] as num?)?.toDouble() ?? 0.0;
         final bool ehDinheiro = formaPagamento.toLowerCase().contains('dinheiro');
         final double valorTrocoDevolver = trocoPara > total ? (trocoPara - total) : 0.0;
         final bool temTrocoParaDinheiro = ehDinheiro && trocoPara > 0;
 
-        return Card(
+        final Color corStatus = ehConcluido
+            ? const Color(0xFF059669)
+            : podeFinalizar
+            ? (itensFaltantesQtd > 0 ? const Color(0xFFEA580C) : const Color(0xFF2563EB))
+            : const Color(0xFFD97706);
+
+        return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: ehConcluido
-                  ? Colors.grey.shade300
-                  : podeFinalizar
-                  ? (itensFaltantesQtd > 0 ? Colors.orange : Colors.amber.shade400)
-                  : Colors.blue.shade200,
-              width: 1.5,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: podeFinalizar && itensFaltantesQtd > 0
+                  ? const Color(0xFFFDBA74)
+                  : const Color(0xFFE2E8F0),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.025),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          child: ExpansionTile(
-            key: ValueKey('pedido_$pedidoId'),
-            tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6.0,
-                    runSpacing: 4.0,
-                    children: [
-                      Text(
-                        '#$pedidoId',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: ehConcluido ? Colors.green.shade100 : Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          pedido['status'],
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: ehConcluido ? Colors.green.shade900 : Colors.blue.shade900,
-                          ),
-                        ),
-                      ),
-                      if (itensFaltantesQtd > 0)
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: ValueKey('pedido_$pedidoId'),
+              initiallyExpanded: podeFinalizar,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              title: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8.0,
+                      runSpacing: 4.0,
+                      children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: Colors.red.shade100,
-                            borderRadius: BorderRadius.circular(8),
+                            color: const Color(0xFF0F172A),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            '⚠️ $itensFaltantesQtd falta',
-                            style: TextStyle(fontSize: 9, color: Colors.red.shade900, fontWeight: FontWeight.bold),
+                            '#$pedidoId',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                Text(
-                  'R\$ ${total.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF1E3A8A),
-                  ),
-                ),
-              ],
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.person_outline, size: 14, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(clienteNome, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12), overflow: TextOverflow.ellipsis),
-                    ),
-                    InkWell(
-                      onTap: () => _abrirWhatsAppCliente(pedido),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Colors.green.shade300),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: corStatus.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            pedido['status'],
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: corStatus,
+                            ),
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.chat, color: Colors.green, size: 12),
-                            SizedBox(width: 3),
-                            Text('WhatsApp', style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold)),
-                          ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${itens.length} ${itens.length == 1 ? 'item' : 'itens'}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
                         ),
-                      ),
+                        if (itensFaltantesQtd > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF2F2),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFFECACA)),
+                            ),
+                            child: Text(
+                              '$itensFaltantesQtd em falta',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFFDC2626),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 13, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        endereco,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: Colors.black87),
-                      ),
+                  ),
+                  Text(
+                    'R\$ ${total.toStringAsFixed(2).replaceAll('.', ',')}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF0F172A),
                     ),
-                  ],
-                ),
-                if (separadoPor != null && separadoPor.trim().isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(Icons.badge_outlined, size: 13, color: Color(0xFF1E293B)),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Separador: $separadoPor',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
-                      ),
-                    ],
                   ),
                 ],
-                if (podeFinalizar) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LinearProgressIndicator(
-                          value: progressoChecklist,
-                          color: itensFaltantesQtd > 0 ? Colors.orange : Colors.green,
-                          backgroundColor: Colors.grey.shade200,
-                          minHeight: 5,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${itensConcluidos + itensFaltantesQtd}/${itens.length}',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-            children: [
-              const Divider(height: 1),
-              Container(
-                color: Colors.grey.shade50,
-                padding: const EdgeInsets.all(10),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // INSTRUÇÕES DO CLIENTE
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.amber.shade200),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(Icons.assignment_ind_outlined, size: 14, color: Color(0xFF1E3A8A)),
-                              SizedBox(width: 5),
-                              Text('Instruções e Preferências', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF1E3A8A))),
-                            ],
+                    Row(
+                      children: [
+                        const Icon(Icons.person_outline_rounded, size: 15, color: Color(0xFF64748B)),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            clienteNome,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: Color(0xFF1E293B),
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const Divider(height: 8),
-                          Text(
-                            '• Falta de item: ${(pedido['opcao_substituicao'] ?? 'reembolso').toString() == 'similar' ? 'Substituir por similar' : 'Reembolso'}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '• CPF na Nota: ${pedido['deseja_cpf_nota'] == true ? 'SIM' : 'NÃO'}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '• Pagamento: ${formaPagamento.toUpperCase()}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // 🧮 ALERTA DE TROCO EM DINHEIRO
-                    if (temTrocoParaDinheiro)
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
+                        InkWell(
+                          onTap: () => _abrirWhatsAppCliente(pedido),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFA7F3D0)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.payments_rounded, color: Color(0xFFD97706), size: 16),
+                                Icon(Icons.chat_rounded, color: Color(0xFF059669), size: 13),
                                 SizedBox(width: 5),
                                 Text(
-                                  'Atenção: Pagamento em Dinheiro com Troco',
+                                  'WhatsApp',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF059669),
                                     fontSize: 11,
-                                    color: Color(0xFF92400E),
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ],
                             ),
-                            const Divider(height: 8, color: Color(0xFFFCD34D)),
-                            Text(
-                              '• O cliente vai pagar com: R\$ ${trocoPara.toStringAsFixed(2).replaceAll('.', ',')}',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF78350F)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 15, color: Color(0xFF64748B)),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            endereco,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (separadoPor != null && separadoPor.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.badge_outlined, size: 15, color: Color(0xFF2563EB)),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Separador: $separadoPor',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1D4ED8),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '• Levar Troco de: R\$ ${valorTrocoDevolver.toStringAsFixed(2).replaceAll('.', ',')}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFFB45309),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (podeFinalizar) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: progressoChecklist,
+                                color: itensFaltantesQtd > 0
+                                    ? const Color(0xFFEA580C)
+                                    : const Color(0xFF059669),
+                                backgroundColor: const Color(0xFFE2E8F0),
+                                minHeight: 6,
                               ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${itensConcluidos + itensFaltantesQtd}/${itens.length} conferidos',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              children: [
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                Container(
+                  color: const Color(0xFFF8FAFC),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // INSTRUÇÕES DO CLIENTE E PAGAMENTO
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Wrap(
+                          spacing: 16,
+                          runSpacing: 8,
+                          children: [
+                            _buildInfoPill(
+                              Icons.swap_horiz_rounded,
+                              'Falta: ${(pedido['opcao_substituicao'] ?? 'reembolso').toString() == 'similar' ? 'Substituir por similar' : 'Reembolsar'}',
+                              const Color(0xFF1D4ED8),
+                            ),
+                            _buildInfoPill(
+                              Icons.receipt_outlined,
+                              'CPF na Nota: ${pedido['deseja_cpf_nota'] == true ? 'SIM' : 'NÃO'}',
+                              const Color(0xFF334155),
+                            ),
+                            _buildInfoPill(
+                              Icons.credit_card_rounded,
+                              'Pagamento: ${formaPagamento.toUpperCase()}',
+                              const Color(0xFF059669),
                             ),
                           ],
                         ),
                       ),
 
-                    // LISTA DE ITENS POR CATEGORIA
-                    ...itensPorCategoria.entries.map((entry) {
-                      final String categoriaNome = entry.key;
-                      final List<dynamic> itensCategoria = entry.value;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(top: 6, bottom: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1E293B),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              categoriaNome.toUpperCase(),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
-                            ),
+                      // ALERTA DE TROCO EM DINHEIRO
+                      if (temTrocoParaDinheiro)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFCD34D)),
                           ),
-                          ...itensCategoria.map((item) {
-                            final int itemId = item['id'] ?? 0;
-                            final String nomeItem = item['nome'] ?? 'Produto';
-
-                            // 🌟 CORREÇÃO: Lê a quantidade como double para suportar pesos fracionados (ex: 0.8 kg)
-                            final double quantidade = (item['quantidade'] as num?)?.toDouble() ?? 1.0;
-
-                            // 🥩 ADICIONE ESTA LINHA AQUI:
-                            final String? observacaoCorte = item['observacao_corte']?.toString();
-
-                            // Formata a quantidade para exibir bonitinho (ex: 0.8 ou 2)
-                            final String qtdStr = quantidade % 1 == 0
-                                ? quantidade.toInt().toString()
-                                : quantidade.toStringAsFixed(3).replaceAll(RegExp(r'0*$'), '').replaceAll(RegExp(r'\.$'), '');
-
-                            final bool marcado = _checklistItens[pedidoId]?[itemId] ?? false;
-                            final bool emFalta = _itensFaltantes[pedidoId]?[itemId] ?? false;
-
-                            // 🌟 CARD DO ITEM COM IMAGEM MAIOR (100x100)
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              decoration: BoxDecoration(
-                                color: emFalta ? Colors.red.shade50 : Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: emFalta ? Colors.red.shade300 : Colors.grey.shade300),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.payments_rounded, color: Color(0xFFD97706), size: 22),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Pagamento em Dinheiro: Cliente paga com R\$ ${trocoPara.toStringAsFixed(2).replaceAll('.', ',')} • Levar troco de R\$ ${valorTrocoDevolver.toStringAsFixed(2).replaceAll('.', ',')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF92400E),
+                                  ),
+                                ),
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    // 🌟 IMAGEM AMPLIADA NA LISTAGEM
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Container(
-                                        width: 80,
-                                        height: 80,
-                                        color: Colors.grey.shade100,
-                                        child: item['imagem_url'] != null && item['imagem_url'].toString().startsWith('http')
-                                            ? Image.network(
-                                          item['imagem_url'],
-                                          fit: BoxFit.cover,
-                                          width: 80,
-                                          height: 80,
-                                          errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 30, color: Colors.grey),
-                                        )
-                                            : const Icon(Icons.image, size: 30, color: Colors.grey),
-                                      ),
+                            ],
+                          ),
+                        ),
+
+                      // LISTA DE ITENS POR CATEGORIA
+                      ...itensPorCategoria.entries.map((entry) {
+                        final String categoriaNome = entry.key;
+                        final List<dynamic> itensCategoria = entry.value;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6, bottom: 8),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 4,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF2563EB),
+                                      borderRadius: BorderRadius.circular(2),
                                     ),
-                                    const SizedBox(width: 12),
-                                    // NOME, QUANTIDADE E PREÇO DO PRODUTO
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            nomeItem,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                              color: emFalta ? Colors.red.shade900 : Colors.black87,
-                                              decoration: (marcado && !ehConcluido) || emFalta ? TextDecoration.lineThrough : null,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    categoriaNome.toUpperCase(),
+                                    style: const TextStyle(
+                                      color: Color(0xFF334155),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ...itensCategoria.map((item) {
+                              final Map<String, dynamic> itemMap =
+                              Map<String, dynamic>.from(item as Map);
+                              final int itemId = itemMap['id'] ?? 0;
+                              final String nomeItem = itemMap['nome'] ?? 'Produto';
+                              final String? observacaoCorte =
+                              itemMap['observacao_corte']?.toString();
+
+                              // ⚖️ Descrição formatada (ex: "3 un (~1,05 kg)" ou "1,05 kg" ou "2 un")
+                              final infoQtd = _descreverQuantidadeItem(itemMap);
+                              final String textoQuantidade = infoQtd['textoPrincipal'];
+                              final bool ehPesavel = infoQtd['ehPesavel'] == true;
+
+                              final double precoUnit =
+                                  (itemMap['preco_unitario'] as num?)?.toDouble() ?? 0.0;
+                              final double quantidade =
+                                  (itemMap['quantidade'] as num?)?.toDouble() ?? 1.0;
+                              final double subtotalItem = precoUnit * quantidade;
+
+                              final bool marcado = _checklistItens[pedidoId]?[itemId] ?? false;
+                              final bool emFalta = _itensFaltantes[pedidoId]?[itemId] ?? false;
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                decoration: BoxDecoration(
+                                  color: emFalta
+                                      ? const Color(0xFFFEF2F2)
+                                      : (marcado && !ehConcluido)
+                                      ? const Color(0xFFF0FDF4)
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: emFalta
+                                        ? const Color(0xFFFECACA)
+                                        : (marcado && !ehConcluido)
+                                        ? const Color(0xFFBBF7D0)
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10.0),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          width: 72,
+                                          height: 72,
+                                          color: const Color(0xFFF1F5F9),
+                                          child: itemMap['imagem_url'] != null &&
+                                              itemMap['imagem_url']
+                                                  .toString()
+                                                  .startsWith('http')
+                                              ? Image.network(
+                                            itemMap['imagem_url'],
+                                            fit: BoxFit.cover,
+                                            width: 72,
+                                            height: 72,
+                                            errorBuilder: (_, __, ___) => const Icon(
+                                              Icons.image_not_supported_outlined,
+                                              size: 26,
+                                              color: Color(0xFF94A3B8),
                                             ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
+                                          )
+                                              : const Icon(
+                                            Icons.inventory_2_outlined,
+                                            size: 26,
+                                            color: Color(0xFF94A3B8),
                                           ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            'Qtd: $qtdStr | R\$ ${((item['preco_unitario'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)}',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF1E3A8A)),
-                                          ),
-                                          // 🥩 ADICIONE ESTE BLOCO PARA EXIBIR A ETIQUETA DO CORTE NA TELA DO SEPARADOR:
-                                          if (observacaoCorte != null && observacaoCorte.trim().isNotEmpty) ...[
-                                            const SizedBox(height: 4),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: Colors.red.shade50,
-                                                borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: Colors.red.shade200),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              nomeItem,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: emFalta
+                                                    ? const Color(0xFF991B1B)
+                                                    : const Color(0xFF0F172A),
+                                                decoration: (marcado && !ehConcluido) || emFalta
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
                                               ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Icon(Icons.content_cut, size: 12, color: Colors.redAccent),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    'Corte: $observacaoCorte',
-                                                    style: TextStyle(
-                                                      fontSize: 11,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.red.shade900,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Wrap(
+                                              spacing: 8,
+                                              runSpacing: 4,
+                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              children: [
+                                                // SELO DE QUANTIDADE / PESO EM DESTAQUE
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                      horizontal: 8, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: ehPesavel
+                                                        ? const Color(0xFFFFF7ED)
+                                                        : const Color(0xFFEFF6FF),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(
+                                                      color: ehPesavel
+                                                          ? const Color(0xFFFED7AA)
+                                                          : const Color(0xFFBFDBFE),
                                                     ),
                                                   ),
-                                                ],
-                                              ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        ehPesavel
+                                                            ? Icons.scale_rounded
+                                                            : Icons.shopping_bag_outlined,
+                                                        size: 13,
+                                                        color: ehPesavel
+                                                            ? const Color(0xFFC2410C)
+                                                            : const Color(0xFF1D4ED8),
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        textoQuantidade,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: ehPesavel
+                                                              ? const Color(0xFF9A3412)
+                                                              : const Color(0xFF1E40AF),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                Text(
+                                                  'Unit: R\$ ${precoUnit.toStringAsFixed(2).replaceAll('.', ',')} • Sub: R\$ ${subtotalItem.toStringAsFixed(2).replaceAll('.', ',')}',
+                                                  style: const TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFF64748B),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
+                                            if (observacaoCorte != null &&
+                                                observacaoCorte.trim().isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 8, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFFEF2F2),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  border: Border.all(
+                                                      color: const Color(0xFFFECACA)),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(Icons.content_cut_rounded,
+                                                        size: 12, color: Color(0xFFDC2626)),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      'Corte: $observacaoCorte',
+                                                      style: const TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xFF991B1B),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
                                           ],
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                    // BOTÕES DE AÇÃO (FALTA E CHECKBOX)
-                                    Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
+                                      if (podeFinalizar)
                                         Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            if (podeFinalizar)
-                                              IconButton(
-                                                padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(),
+                                            Tooltip(
+                                              message: 'Marcar item em falta e avisar cliente',
+                                              child: IconButton(
                                                 icon: Icon(
-                                                  emFalta ? Icons.report_problem : Icons.report_problem_outlined,
-                                                  color: emFalta ? Colors.red : Colors.grey.shade400,
+                                                  emFalta
+                                                      ? Icons.report_problem_rounded
+                                                      : Icons.report_problem_outlined,
+                                                  color: emFalta
+                                                      ? const Color(0xFFDC2626)
+                                                      : const Color(0xFF94A3B8),
                                                   size: 22,
                                                 ),
                                                 onPressed: () {
                                                   setState(() {
                                                     final novoEstadoFalta = !emFalta;
-                                                    _itensFaltantes[pedidoId]![itemId] = novoEstadoFalta;
-                                                    if (novoEstadoFalta) _checklistItens[pedidoId]![itemId] = false;
+                                                    _itensFaltantes[pedidoId]![itemId] =
+                                                        novoEstadoFalta;
+                                                    if (novoEstadoFalta) {
+                                                      _checklistItens[pedidoId]![itemId] = false;
+                                                    }
                                                   });
                                                   if (_itensFaltantes[pedidoId]![itemId] == true) {
-                                                    _abrirWhatsAppCliente(pedido, itemFaltanteNome: nomeItem);
+                                                    _abrirWhatsAppCliente(pedido,
+                                                        itemFaltanteNome: nomeItem);
                                                   }
                                                 },
                                               ),
-                                            const SizedBox(width: 8),
-                                            Checkbox(
-                                              visualDensity: VisualDensity.compact,
-                                              value: marcado,
-                                              activeColor: Colors.green,
-                                              onChanged: (podeFinalizar && !emFalta)
-                                                  ? (bool? val) {
-                                                setState(() {
-                                                  _checklistItens[pedidoId]![itemId] = val ?? false;
-                                                });
-                                              }
-                                                  : null,
+                                            ),
+                                            Transform.scale(
+                                              scale: 1.15,
+                                              child: Checkbox(
+                                                value: marcado,
+                                                activeColor: const Color(0xFF059669),
+                                                shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(5)),
+                                                onChanged: !emFalta
+                                                    ? (bool? val) {
+                                                  setState(() {
+                                                    _checklistItens[pedidoId]![itemId] =
+                                                        val ?? false;
+                                                  });
+                                                }
+                                                    : null,
+                                              ),
                                             ),
                                           ],
                                         ),
-                                      ],
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          }).toList(),
-                        ],
-                      );
-                    }).toList(),
+                              );
+                            }),
+                          ],
+                        );
+                      }),
 
-                    const SizedBox(height: 10),
+                      const SizedBox(height: 12),
 
-                    // BOTÕES DE AÇÃO DO PEDIDO
-                    if (podeIniciar)
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue.shade800,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      // BOTÕES DE AÇÃO DO PEDIDO
+                      if (podeIniciar)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1D4ED8),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () => _atualizarStatusPedido(pedidoId, 'EM_SEPARACAO'),
+                            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                            label: const Text(
+                              'INICIAR SEPARAÇÃO',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
                           ),
-                          onPressed: () => _atualizarStatusPedido(pedidoId, 'EM_SEPARACAO'),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                          label: const Text('INICIAR SEPARAÇÃO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                         ),
-                      ),
 
-                    if (podeFinalizar)
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green.shade700,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      if (podeFinalizar)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF059669),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () => _atualizarStatusPedido(pedidoId, 'SEPARADO'),
+                            icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+                            label: const Text(
+                              'FINALIZAR SEPARAÇÃO',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
                           ),
-                          onPressed: () => _atualizarStatusPedido(pedidoId, 'SEPARADO'),
-                          icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-                          label: const Text('FINALIZAR SEPARAÇÃO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildInfoPill(IconData icon, String texto, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            texto,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
