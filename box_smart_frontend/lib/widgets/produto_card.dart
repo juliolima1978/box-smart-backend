@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../main.dart'; // Ajuste conforme a localização de AppColors no seu projeto
+import '../services/cart_observacoes_service.dart';
 
 class ProdutoCard extends StatefulWidget {
   final Map<String, dynamic> produto;
@@ -56,9 +57,162 @@ class _ProdutoCardState extends State<ProdutoCard> {
         (rawId is int ? rawId : widget.produto.hashCode);
   }
 
+  /// Bloqueia itens industrializados, bebidas e limpeza para evitar falsos
+  /// positivos por sabor/aroma no nome (ex.: "Detergente Ypê Limão 500ml").
+  bool _ehProdutoIndustrializadoOuNaoHortifruti(
+      String nomeLower,
+      String unLower,
+      ) {
+    const unidadesFixas = [
+      'un',
+      'und',
+      'unidade',
+      'unidades',
+      'pct',
+      'pacote',
+      'cx',
+      'caixa',
+      'fr',
+      'frasco',
+      'gf',
+      'garrafa',
+      'lt',
+      'lata',
+      'ml',
+      'l',
+      'litro',
+      'bd',
+      'bandeja',
+      'sc',
+      'saco',
+    ];
+    if (unidadesFixas.contains(unLower)) {
+      return true;
+    }
+
+    const palavrasBloqueadas = [
+      'detergente',
+      'sabão',
+      'sabao',
+      'sabonete',
+      'amaciante',
+      'desinfetante',
+      'água sanitária',
+      'agua sanitaria',
+      'limpador',
+      'esponja',
+      'shampoo',
+      'condicionador',
+      'creme',
+      'suco',
+      'néctar',
+      'nectar',
+      'refrigerante',
+      'refresco',
+      'chá',
+      'cha ',
+      'molho',
+      'extrato',
+      'polpa',
+      'ketchup',
+      'catchup',
+      'biscoito',
+      'bolacha',
+      'bala',
+      'chiclete',
+      'gelatina',
+      'iogurte',
+      'doce',
+      'geleia',
+      'geléia',
+      'bolo',
+      'sorvete',
+      'picolé',
+      'picole',
+      'tempero',
+      'caldo',
+      'essência',
+      'essencia',
+      'aroma',
+      'ypê',
+      'ype',
+      'limpol',
+      'minuano',
+      '500ml',
+      '1l',
+      '2l',
+    ];
+
+    return palavrasBloqueadas.any((p) => nomeLower.contains(p));
+  }
+
+  bool get _ehProdutoAcougue {
+    final prod = _produtoCompleto;
+    final String nomeProd = (prod['nome'] ?? '')
+        .toString()
+        .toLowerCase()
+        .trim();
+    final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    if (_ehProdutoIndustrializadoOuNaoHortifruti(nomeProd, un)) {
+      return false;
+    }
+
+    final String catNome =
+    (prod['categoria_nome'] ??
+        prod['categoria'] ??
+        prod['departamento'] ??
+        '')
+        .toString()
+        .toLowerCase();
+
+    if (catNome.contains('açougue') ||
+        catNome.contains('acougue') ||
+        catNome.contains('carnes') ||
+        catNome.contains('bovino') ||
+        catNome.contains('suíno') ||
+        catNome.contains('suino') ||
+        catNome.contains('aves')) {
+      return true;
+    }
+
+    const palavrasChave = [
+      'patinho',
+      'alcatra',
+      'contra',
+      'coxão',
+      'coxao',
+      'maminha',
+      'picanha',
+      'fraldinha',
+      'acém',
+      'acem',
+      'músculo',
+      'musculo',
+      'costela',
+      'filé mignon',
+      'file mignon',
+      'cupim',
+      'lagarto',
+      'paleta',
+      'moída',
+      'moida',
+      'carne',
+      'frango',
+      'lombo',
+      'pernil',
+      'bisteca',
+    ];
+
+    return palavrasChave.any((p) => nomeProd.contains(p));
+  }
+
   bool get _eVariavelPorPeso {
     final prod = _produtoCompleto;
-    final String nome = (prod['nome'] ?? '').toString().toLowerCase();
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
     final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
         .toString()
         .trim()
@@ -74,35 +228,52 @@ class _ProdutoCardState extends State<ProdutoCard> {
         varPeso.toString().toLowerCase() == 'true') {
       return true;
     }
-    if (['kg', 'quilo', 'quilos', 'g', 'gramas'].contains(un) ||
-        un.startsWith('kg')) {
+    if (['kg', 'quilo', 'quilos'].contains(un) || un.startsWith('kg')) {
       return true;
     }
 
-    return nome.contains('patinho') ||
-        nome.contains('alcatra') ||
-        nome.contains('contra') ||
-        nome.contains('moída') ||
-        nome.contains('carne') ||
-        nome.contains('frango') ||
-        nome.contains('queijo') ||
-        nome.contains('presunto') ||
-        nome.contains('banana') ||
-        nome.contains('maçã') ||
-        nome.contains('maca') ||
-        nome.contains('laranja') ||
-        nome.contains('goiaba') ||
-        nome.contains('laranja lima') ||
-        nome.contains('tomate') ||
-        nome.contains('batata') ||
-        nome.contains('cebola') ||
-        nome.contains('mamão') ||
-        nome.contains('mamao') ||
-        nome.contains('manga') ||
-        nome.contains('limão') ||
-        nome.contains('francês') ||
-        nome.contains('limao') ||
-        nome.contains('kg');
+    if (_ehProdutoIndustrializadoOuNaoHortifruti(nome, un)) {
+      return false;
+    }
+
+    const palavrasPesaveis = [
+      'patinho',
+      'alcatra',
+      'contra filé',
+      'contra-filé',
+      'contrafile',
+      'moída',
+      'moida',
+      'carne',
+      'frango',
+      'queijo',
+      'presunto',
+      'banana',
+      'maçã',
+      'maca',
+      'laranja',
+      'goiaba',
+      'laranja lima',
+      'tomate',
+      'batata lavada',
+      'cebola',
+      'mamão',
+      'mamao',
+      'manga',
+      'limão',
+      'limao',
+      'pão francês',
+      'pao frances',
+      'abacate',
+      'pera ',
+      'pêra',
+      'cenoura',
+      'chuchu',
+      'pimentão',
+      'pimentao',
+    ];
+
+    return palavrasPesaveis.any((p) => nome.contains(p));
   }
 
   /// Retorna o peso médio unitário em gramas para itens pesáveis de hortifrúti
@@ -111,7 +282,6 @@ class _ProdutoCardState extends State<ProdutoCard> {
     if (!_eVariavelPorPeso) return null;
     final prod = _produtoCompleto;
 
-    // 1. Prioriza valor vindo diretamente do backend, se existir
     final dynamic pesoDb =
         prod['peso_medio_gramas'] ?? prod['peso_unitario_gramas'];
     if (pesoDb != null) {
@@ -119,21 +289,33 @@ class _ProdutoCardState extends State<ProdutoCard> {
       if (parsed != null && parsed > 0) return parsed;
     }
 
-    // 2. Fallback inteligente por nome para hortifrúti comum
-    final String nome = (prod['nome'] ?? '').toString().toLowerCase();
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
+    final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    if (_ehProdutoIndustrializadoOuNaoHortifruti(nome, un)) {
+      return null;
+    }
+
     if (nome.contains('banana')) return 150;
     if (nome.contains('goiaba')) return 350;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;
     if (nome.contains('tomate')) return 150;
     if (nome.contains('batata')) return 180;
-    if (nome.contains('francês')) return 50;
+    if (nome.contains('francês') || nome.contains('frances')) return 50;
     if (nome.contains('cebola')) return 160;
     if (nome.contains('limão') || nome.contains('limao')) return 100;
     if (nome.contains('manga')) return 350;
     if (nome.contains('mamão') || nome.contains('mamao')) return 600;
     if (nome.contains('abacate')) return 450;
-    if (nome.contains('pera') || nome.contains('pêra')) return 180;
+    if (nome.contains('pera ') ||
+        nome.startsWith('pera') ||
+        nome.contains('pêra')) {
+      return 180;
+    }
     if (nome.contains('cenoura')) return 150;
     if (nome.contains('chuchu')) return 250;
     if (nome.contains('pimentão') || nome.contains('pimentao')) return 160;
@@ -157,10 +339,27 @@ class _ProdutoCardState extends State<ProdutoCard> {
 
   int get _quantidadeNoCarrinho => widget.carrinho[_produtoId] ?? 0;
 
+  void _salvarCorteNosIds(String? corte) {
+    CartObservacoesService.definirCorte(_produtoId, corte);
+    final int? idReal = int.tryParse((_produtoCompleto['id'] ?? '').toString());
+    if (idReal != null && idReal != _produtoId) {
+      CartObservacoesService.definirCorte(idReal, corte);
+    }
+  }
+
+  void _removerCorteDosIds() {
+    CartObservacoesService.removerCorte(_produtoId);
+    final int? idReal = int.tryParse((_produtoCompleto['id'] ?? '').toString());
+    if (idReal != null && idReal != _produtoId) {
+      CartObservacoesService.removerCorte(idReal);
+    }
+  }
+
   void _alterarQuantidade(int novaQuantidade) {
     setState(() {
       if (novaQuantidade <= 0) {
         widget.carrinho.remove(_produtoId);
+        _removerCorteDosIds();
       } else {
         widget.carrinho[_produtoId] = novaQuantidade;
       }
@@ -196,8 +395,9 @@ class _ProdutoCardState extends State<ProdutoCard> {
     required double precoUnidadeEstimado,
   }) {
     final String precoKgFmt = precoKg.toStringAsFixed(2).replaceAll('.', ',');
-    final String precoUnFmt =
-    precoUnidadeEstimado.toStringAsFixed(2).replaceAll('.', ',');
+    final String precoUnFmt = precoUnidadeEstimado
+        .toStringAsFixed(2)
+        .replaceAll('.', ',');
 
     showDialog(
       context: context,
@@ -281,22 +481,176 @@ class _ProdutoCardState extends State<ProdutoCard> {
     );
   }
 
+  /// Modal exclusivo para produtos de açougue vendidos por unidade (ex.: bandeja/peça unitária)
+  void _abrirModalCorteUnidade() {
+    final prod = _produtoCompleto;
+    const List<String> opcoesCorte = [
+      'Em bife',
+      'Peça inteira',
+      'Moído',
+      'Em cubos / Iscas',
+      'Para panela',
+    ];
+
+    final String? corteAtual = CartObservacoesService.obterCorte(_produtoId);
+    String corteSelecionado = opcoesCorte.contains(corteAtual)
+        ? corteAtual!
+        : opcoesCorte.first;
+    final TextEditingController obsController = TextEditingController(
+      text: (corteAtual != null && !opcoesCorte.contains(corteAtual))
+          ? corteAtual
+          : '',
+    );
+
+    showDialog(
+      context: context,
+      builder: (modalContext) {
+        return StatefulBuilder(
+          builder: (context, setStateModal) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Row(
+                children: [
+                  const Icon(
+                    Icons.content_cut_rounded,
+                    color: AppColors.primaria,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Corte: ${prod['nome'] ?? ''}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: SizedBox(
+                  width: 300,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Como deseja o corte?',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        value: corteSelecionado,
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                        ),
+                        items: opcoesCorte
+                            .map(
+                              (c) => DropdownMenuItem(value: c, child: Text(c)),
+                        )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setStateModal(() {
+                              corteSelecionado = val;
+                              obsController.clear();
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: obsController,
+                        decoration: const InputDecoration(
+                          labelText: 'Observação do corte (opcional)',
+                          hintText: 'Ex: Bifes finos, sem gordura...',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(modalContext),
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaria,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: () {
+                    final String corteFinal =
+                    obsController.text.trim().isNotEmpty
+                        ? obsController.text.trim()
+                        : corteSelecionado;
+                    _salvarCorteNosIds(corteFinal);
+                    _alterarQuantidade(
+                      _quantidadeNoCarrinho > 0 ? _quantidadeNoCarrinho : 1,
+                    );
+                    Navigator.pop(modalContext);
+                  },
+                  child: const Text(
+                    'Confirmar',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _abrirModalPeso() {
     final prod = _produtoCompleto;
-    final String nomeProd = (prod['nome'] ?? '').toString().toLowerCase();
+    final bool ehAcougue = _ehProdutoAcougue;
 
-    final bool ehAcougue =
-        nomeProd.contains('patinho') ||
-            nomeProd.contains('alcatra') ||
-            nomeProd.contains('contra') ||
-            nomeProd.contains('moída') ||
-            nomeProd.contains('carne') ||
-            nomeProd.contains('frango') ||
-            (prod['categoria_nome'] ?? '').toString().toLowerCase().contains(
-              'açougue',
-            );
+    const List<String> opcoesCorte = [
+      'Em bife',
+      'Peça inteira',
+      'Moído',
+      'Em cubos / Iscas',
+      'Para panela',
+    ];
 
-    String corteSelecionado = 'Em bife';
+    final String? corteSalvo = CartObservacoesService.obterCorte(_produtoId);
+    String corteSelecionado = opcoesCorte.contains(corteSalvo)
+        ? corteSalvo!
+        : opcoesCorte.first;
+    final TextEditingController obsCorteController = TextEditingController(
+      text: (corteSalvo != null && !opcoesCorte.contains(corteSalvo))
+          ? corteSalvo
+          : '',
+    );
+
     int gramasAtuais = _quantidadeNoCarrinho > 0 ? _quantidadeNoCarrinho : 500;
     double kgInicial = gramasAtuais / 1000.0;
 
@@ -358,29 +712,31 @@ class _ProdutoCardState extends State<ProdutoCard> {
                               vertical: 8,
                             ),
                           ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'Em bife',
-                              child: Text('Em bife'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Peça inteira',
-                              child: Text('Peça inteira'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Moído',
-                              child: Text('Moído'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Em cubos / Iscas',
-                              child: Text('Em cubos / Iscas'),
-                            ),
-                          ],
+                          items: opcoesCorte
+                              .map(
+                                (c) =>
+                                DropdownMenuItem(value: c, child: Text(c)),
+                          )
+                              .toList(),
                           onChanged: (val) {
                             if (val != null) {
-                              setStateModal(() => corteSelecionado = val);
+                              setStateModal(() {
+                                corteSelecionado = val;
+                                obsCorteController.clear();
+                              });
                             }
                           },
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: obsCorteController,
+                          decoration: const InputDecoration(
+                            labelText: 'Outro corte / observação (opcional)',
+                            hintText: 'Ex: Bifes finos sem gordura',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                         const SizedBox(height: 14),
                       ],
@@ -445,6 +801,15 @@ class _ProdutoCardState extends State<ProdutoCard> {
                     );
                     if (pesoKg == null || pesoKg <= 0) return;
                     final int gramas = (pesoKg * 1000).round();
+
+                    if (ehAcougue) {
+                      final String corteFinal =
+                      obsCorteController.text.trim().isNotEmpty
+                          ? obsCorteController.text.trim()
+                          : corteSelecionado;
+                      _salvarCorteNosIds(corteFinal);
+                    }
+
                     _alterarQuantidade(gramas);
                     Navigator.pop(modalContext);
                   },
@@ -532,13 +897,15 @@ class _ProdutoCardState extends State<ProdutoCard> {
     final String nomeProduto = prod['nome'] ?? '';
 
     // Cálculos unitários quando for hortifrúti com peso médio
-    final double fatorUnidade =
-    vendaPorUnidadeEstimada ? (pesoMedioGramas / 1000.0) : 1.0;
+    final double fatorUnidade = vendaPorUnidadeEstimada
+        ? (pesoMedioGramas / 1000.0)
+        : 1.0;
     final double precoNormalExibido = precoNormal * fatorUnidade;
     final double precoClubeExibido = precoClube * fatorUnidade;
     final double precoKgReferencia = ehOferta ? precoClube : precoNormal;
-    final double precoUnidadeReferencia =
-    ehOferta ? precoClubeExibido : precoNormalExibido;
+    final double precoUnidadeReferencia = ehOferta
+        ? precoClubeExibido
+        : precoNormalExibido;
 
     // Quantidade exibida no contador (em unidades para hortifrúti ou gramas/un)
     final int unidadesNoCarrinho = vendaPorUnidadeEstimada
@@ -590,7 +957,8 @@ class _ProdutoCardState extends State<ProdutoCard> {
                             bottom: 4,
                           ),
                           child: Center(
-                            child: prod['imagem_url'] != null &&
+                            child:
+                            prod['imagem_url'] != null &&
                                 prod['imagem_url'].toString().startsWith(
                                   'http',
                                 )
@@ -800,18 +1168,19 @@ class _ProdutoCardState extends State<ProdutoCard> {
                                   ),
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                    BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(
+                                      6,
+                                    ),
                                   ),
                                   padding: EdgeInsets.zero,
                                 ),
                                 onPressed: () {
                                   if (vendaPorUnidadeEstimada) {
-                                    _alterarQuantidade(
-                                      pesoMedioGramas,
-                                    );
+                                    _alterarQuantidade(pesoMedioGramas);
                                   } else if (pesavel) {
                                     _abrirModalPeso();
+                                  } else if (_ehProdutoAcougue) {
+                                    _abrirModalCorteUnidade();
                                   } else {
                                     _alterarQuantidade(1);
                                   }
@@ -835,9 +1204,7 @@ class _ProdutoCardState extends State<ProdutoCard> {
                               height: 33,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(
-                                  6,
-                                ),
+                                borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
                                   color: const Color(0xFF00A859),
                                   width: 1.5,
@@ -860,14 +1227,12 @@ class _ProdutoCardState extends State<ProdutoCard> {
                                             unidadesNoCarrinho - 1;
                                         _alterarQuantidade(
                                           novasUn > 0
-                                              ? novasUn *
-                                              pesoMedioGramas
+                                              ? novasUn * pesoMedioGramas
                                               : 0,
                                         );
                                       } else if (pesavel) {
                                         _alterarQuantidade(
-                                          _quantidadeNoCarrinho >
-                                              250
+                                          _quantidadeNoCarrinho > 250
                                               ? _quantidadeNoCarrinho -
                                               250
                                               : 0,
@@ -881,10 +1246,13 @@ class _ProdutoCardState extends State<ProdutoCard> {
                                   ),
                                   Expanded(
                                     child: GestureDetector(
-                                      onTap: (pesavel &&
+                                      onTap:
+                                      (pesavel &&
                                           !vendaPorUnidadeEstimada)
                                           ? _abrirModalPeso
-                                          : null,
+                                          : (_ehProdutoAcougue
+                                          ? _abrirModalCorteUnidade
+                                          : null),
                                       child: Center(
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
@@ -896,8 +1264,7 @@ class _ProdutoCardState extends State<ProdutoCard> {
                                                 : '$_quantidadeNoCarrinho'),
                                             style: const TextStyle(
                                               fontSize: 14,
-                                              fontWeight:
-                                              FontWeight.bold,
+                                              fontWeight: FontWeight.bold,
                                               color: Colors.black87,
                                             ),
                                           ),
@@ -920,8 +1287,7 @@ class _ProdutoCardState extends State<ProdutoCard> {
                                         );
                                       } else if (pesavel) {
                                         _alterarQuantidade(
-                                          _quantidadeNoCarrinho +
-                                              250,
+                                          _quantidadeNoCarrinho + 250,
                                         );
                                       } else {
                                         _alterarQuantidade(

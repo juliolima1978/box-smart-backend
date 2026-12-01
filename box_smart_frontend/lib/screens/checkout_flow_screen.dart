@@ -6,9 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../auth_screen.dart';
 import '../main.dart';
 import '../services/session_service.dart';
+import '../services/cart_observacoes_service.dart';
 import 'endereco_screen.dart';
 import 'home_screen.dart';
-//import 'profile_screen.dart'; // Ajuste o caminho se a ProfileScreen estiver em outra pasta
+//import 'profile_screen.dart';
 
 class CheckoutFlowScreen extends StatefulWidget {
   final int clienteId;
@@ -153,9 +154,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
 
   Future<void> _consultarRegrasDelivery() async {
     try {
-      final Map<String, String> queryParams = {
-        'tipo_entrega': _tipoEntrega,
-      };
+      final Map<String, String> queryParams = {'tipo_entrega': _tipoEntrega};
       if (_tipoEntrega == 'delivery' &&
           _enderecoEntrega != 'Endereço não selecionado') {
         queryParams['endereco'] = _enderecoEntrega;
@@ -171,8 +170,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
       final base = widget.baseUrl.endsWith('/')
           ? widget.baseUrl.substring(0, widget.baseUrl.length - 1)
           : widget.baseUrl;
-      final uri = Uri.parse('$base/api/delivery/regras')
-          .replace(queryParameters: queryParams);
+      final uri = Uri.parse(
+        '$base/api/delivery/regras',
+      ).replace(queryParameters: queryParams);
 
       final response = await http.get(
         uri,
@@ -190,8 +190,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
               dados['cobertura'] != null &&
               dados['cobertura'] is Map) {
             _enderecoDentroDoRaio = dados['cobertura']['atendido'] != false;
-            _mensagemCoberturaRaio =
-                dados['cobertura']['mensagem']?.toString();
+            _mensagemCoberturaRaio = dados['cobertura']['mensagem']?.toString();
           } else {
             _enderecoDentroDoRaio = true;
             _mensagemCoberturaRaio = null;
@@ -450,8 +449,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
             ) ??
                 0.0;
         final bool pesavel = _eVariavelPorPeso(prod);
-        double fator =
-        pesavel ? (qtdOrGramas / 1000.0) : qtdOrGramas.toDouble();
+        double fator = pesavel
+            ? (qtdOrGramas / 1000.0)
+            : qtdOrGramas.toDouble();
         subtotal += precoNormal * fator;
       }
     });
@@ -476,8 +476,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
 
         if (precoClube > 0 && precoClube < precoNormal) {
           final bool pesavel = _eVariavelPorPeso(prod);
-          double fator =
-          pesavel ? (qtdOrGramas / 1000.0) : qtdOrGramas.toDouble();
+          double fator = pesavel
+              ? (qtdOrGramas / 1000.0)
+              : qtdOrGramas.toDouble();
           economia += (precoNormal - precoClube) * fator;
         }
       }
@@ -501,66 +502,168 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     try {
       return widget.produtosListaGlobal.firstWhere((p) {
         if (p is! Map) return false;
-        final pid = int.tryParse(
-          p['id']?.toString() ?? p['codigo']?.toString() ?? '',
-        ) ??
-            -1;
+        final pid =
+            int.tryParse(
+              p['id']?.toString() ?? p['codigo']?.toString() ?? '',
+            ) ??
+                -1;
         return pid == id;
-      }) as Map<String, dynamic>?;
+      })
+      as Map<String, dynamic>?;
     } catch (_) {
       return null;
     }
   }
 
+  /// Bloqueia itens industrializados, bebidas e limpeza para evitar falsos
+  /// positivos por sabor/aroma no nome (ex.: "Detergente Ypê Limão 500ml").
+  bool _ehProdutoIndustrializadoOuNaoHortifruti(
+      String nomeLower,
+      String unLower,
+      ) {
+    const unidadesFixas = [
+      'un',
+      'und',
+      'unidade',
+      'unidades',
+      'pct',
+      'pacote',
+      'cx',
+      'caixa',
+      'fr',
+      'frasco',
+      'gf',
+      'garrafa',
+      'lt',
+      'lata',
+      'ml',
+      'l',
+      'litro',
+      'bd',
+      'bandeja',
+      'sc',
+      'saco',
+    ];
+    if (unidadesFixas.contains(unLower)) {
+      return true;
+    }
+
+    const palavrasBloqueadas = [
+      'detergente',
+      'sabão',
+      'sabao',
+      'sabonete',
+      'amaciante',
+      'desinfetante',
+      'água sanitária',
+      'agua sanitaria',
+      'limpador',
+      'esponja',
+      'shampoo',
+      'condicionador',
+      'creme',
+      'suco',
+      'néctar',
+      'nectar',
+      'refrigerante',
+      'refresco',
+      'chá',
+      'cha ',
+      'molho',
+      'extrato',
+      'polpa',
+      'ketchup',
+      'catchup',
+      'biscoito',
+      'bolacha',
+      'bala',
+      'chiclete',
+      'gelatina',
+      'iogurte',
+      'doce',
+      'geleia',
+      'geléia',
+      'bolo',
+      'sorvete',
+      'picolé',
+      'picole',
+      'tempero',
+      'caldo',
+      'essência',
+      'essencia',
+      'aroma',
+      'ypê',
+      'ype',
+      'limpol',
+      'minuano',
+      '500ml',
+      '1l',
+      '2l',
+    ];
+
+    return palavrasBloqueadas.any((p) => nomeLower.contains(p));
+  }
+
   bool _eVariavelPorPeso(Map<String, dynamic> prod) {
-    final String nome = (prod['nome'] ?? '').toString().toLowerCase();
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
     final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
         .toString()
         .trim()
         .toLowerCase();
-    final dynamic varPeso = prod['variavel_por_peso'] ??
-        prod['peso_variavel'] ??
-        prod['fracionado'] ??
-        prod['pesavel'];
+    final dynamic varPeso =
+        prod['variavel_por_peso'] ??
+            prod['peso_variavel'] ??
+            prod['fracionado'] ??
+            prod['pesavel'];
     if (varPeso == true ||
         varPeso == 1 ||
         varPeso.toString().toLowerCase() == 'true') {
       return true;
     }
-    if (['kg', 'quilo', 'quilos', 'g', 'gramas'].contains(un) ||
-        un.startsWith('kg')) {
+    if (['kg', 'quilo', 'quilos'].contains(un) || un.startsWith('kg')) {
       return true;
     }
-    return nome.contains('patinho') ||
-        nome.contains('alcatra') ||
-        nome.contains('contra') ||
-        nome.contains('moída') ||
-        nome.contains('carne') ||
-        nome.contains('frango') ||
-        nome.contains('queijo') ||
-        nome.contains('presunto') ||
-        nome.contains('banana') ||
-        nome.contains('francês') ||
-        nome.contains('maçã') ||
-        nome.contains('maca') ||
-        nome.contains('laranja') ||
-        nome.contains('tomate') ||
-        nome.contains('batata') ||
-        nome.contains('cebola') ||
-        nome.contains('mamão') ||
-        nome.contains('mamao') ||
-        nome.contains('manga') ||
-        nome.contains('limão') ||
-        nome.contains('limao') ||
-        nome.contains('abacate') ||
-        nome.contains('pera') ||
-        nome.contains('pêra') ||
-        nome.contains('cenoura') ||
-        nome.contains('chuchu') ||
-        nome.contains('pimentão') ||
-        nome.contains('pimentao') ||
-        nome.contains('goiaba') ||
-        nome.contains('kg');
+    if (_ehProdutoIndustrializadoOuNaoHortifruti(nome, un)) {
+      return false;
+    }
+
+    const palavrasPesaveis = [
+      'patinho',
+      'alcatra',
+      'contra filé',
+      'contra-filé',
+      'contrafile',
+      'moída',
+      'moida',
+      'carne',
+      'frango',
+      'queijo',
+      'presunto',
+      'banana',
+      'pão francês',
+      'pao frances',
+      'maçã',
+      'maca',
+      'laranja',
+      'tomate',
+      'batata',
+      'cebola',
+      'mamão',
+      'mamao',
+      'manga',
+      'limão',
+      'limao',
+      'abacate',
+      'pera ',
+      'pêra',
+      'cenoura',
+      'chuchu',
+      'pimentão',
+      'pimentao',
+      'goiaba',
+    ];
+
+    return palavrasPesaveis.any((p) => nome.contains(p));
   }
 
   /// Retorna o peso médio unitário em gramas para hortifrúti vendido por unidade
@@ -574,11 +677,20 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
       if (parsed != null && parsed > 0) return parsed;
     }
 
-    final String nome = (prod['nome'] ?? '').toString().toLowerCase();
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
+    final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    if (_ehProdutoIndustrializadoOuNaoHortifruti(nome, un)) {
+      return null;
+    }
+
     if (nome.contains('banana')) return 150;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;
-    if (nome.contains('francês')) return 50;
+    if (nome.contains('francês') || nome.contains('frances')) return 50;
     if (nome.contains('tomate')) return 150;
     if (nome.contains('batata')) return 180;
     if (nome.contains('cebola')) return 160;
@@ -586,7 +698,11 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     if (nome.contains('manga')) return 350;
     if (nome.contains('mamão') || nome.contains('mamao')) return 600;
     if (nome.contains('abacate')) return 450;
-    if (nome.contains('pera') || nome.contains('pêra')) return 180;
+    if (nome.contains('pera ') ||
+        nome.startsWith('pera') ||
+        nome.contains('pêra')) {
+      return 180;
+    }
     if (nome.contains('cenoura')) return 150;
     if (nome.contains('chuchu')) return 250;
     if (nome.contains('pimentão') || nome.contains('pimentao')) return 160;
@@ -847,9 +963,13 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
 
                     final String nome = prod['nome'] ?? 'Produto';
                     final String? imgUrl = prod['imagem_url'];
+                    final String? observacaoCorte =
+                    CartObservacoesService.obterCorte(prodId);
+
                     final double precoNormal =
                         double.tryParse(
-                          prod['preco']?.toString().replaceAll(',', '.') ?? '',
+                          prod['preco']?.toString().replaceAll(',', '.') ??
+                              '',
                         ) ??
                             0.0;
                     final dynamic precoClubeRaw = prod['preco_clube'];
@@ -859,12 +979,14 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     ) ??
                         0.0)
                         : 0.0;
-                    final double precoEfetivo =
-                    (precoClube > 0) ? precoClube : precoNormal;
+                    final double precoEfetivo = (precoClube > 0)
+                        ? precoClube
+                        : precoNormal;
 
                     final bool pesavel = _eVariavelPorPeso(prod);
-                    final int? pesoMedioGramas =
-                    _obterPesoMedioUnitarioGramas(prod);
+                    final int? pesoMedioGramas = _obterPesoMedioUnitarioGramas(
+                      prod,
+                    );
                     final bool vendaPorUnidadeEstimada =
                         pesavel && pesoMedioGramas != null;
                     final int unidadesEstimadas = vendaPorUnidadeEstimada
@@ -912,6 +1034,44 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                   color: Colors.grey,
                                 ),
                               ),
+                              if (observacaoCorte != null &&
+                                  observacaoCorte.trim().isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.shade50,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: Colors.red.shade200,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.content_cut_rounded,
+                                        size: 11,
+                                        color: Colors.redAccent,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          'Corte: $observacaoCorte',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.red.shade900,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -941,6 +1101,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                               novasUn * pesoMedioGramas;
                                         } else {
                                           widget.carrinho.remove(prodId);
+                                          CartObservacoesService.removerCorte(
+                                            prodId,
+                                          );
                                         }
                                       } else if (pesavel) {
                                         if (qtdOrGramas > 250) {
@@ -948,6 +1111,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                               qtdOrGramas - 250;
                                         } else {
                                           widget.carrinho.remove(prodId);
+                                          CartObservacoesService.removerCorte(
+                                            prodId,
+                                          );
                                         }
                                       } else {
                                         if (qtdOrGramas > 1) {
@@ -955,6 +1121,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                               qtdOrGramas - 1;
                                         } else {
                                           widget.carrinho.remove(prodId);
+                                          CartObservacoesService.removerCorte(
+                                            prodId,
+                                          );
                                         }
                                       }
                                     });
@@ -1018,9 +1187,12 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                                 const SizedBox(width: 8),
                                 InkWell(
                                   onTap: () {
-                                    setState(
-                                          () => widget.carrinho.remove(prodId),
-                                    );
+                                    setState(() {
+                                      widget.carrinho.remove(prodId);
+                                      CartObservacoesService.removerCorte(
+                                        prodId,
+                                      );
+                                    });
                                     _revalidarCupomSeAtivo();
                                   },
                                   child: const Icon(
@@ -1486,7 +1658,6 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        // 🕒 AVISO DE HORÁRIO, DOMINGOS E FERIADOS (VALE PARA RETIRADA E DELIVERY)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1599,17 +1770,18 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                             enderecoSelecionado is Map) {
                           setState(() {
                             _enderecoSelecionadoId = enderecoSelecionado['id'];
-                            final String rua = enderecoSelecionado['rua'] ??
-                                enderecoSelecionado['logradouro'] ??
-                                '';
+                            final String rua =
+                                enderecoSelecionado['rua'] ??
+                                    enderecoSelecionado['logradouro'] ??
+                                    '';
                             final String numero =
                                 enderecoSelecionado['numero']?.toString() ?? '';
                             final String bairro =
                                 enderecoSelecionado['bairro'] ?? '';
                             final String cidade =
                                 enderecoSelecionado['cidade'] ?? '';
-                            _enderecoCep =
-                                (enderecoSelecionado['cep'] ?? '').toString();
+                            _enderecoCep = (enderecoSelecionado['cep'] ?? '')
+                                .toString();
                             _enderecoLat = double.tryParse(
                               (enderecoSelecionado['latitude'] ??
                                   enderecoSelecionado['lat'] ??
@@ -1660,7 +1832,6 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                   const SizedBox(height: 8),
                   const LinearProgressIndicator(minHeight: 2),
                 ],
-                // 📍 ALERTA DE COBERTURA (RAIO DE 16 KM)
                 if (_mensagemCoberturaRaio != null && !_carregandoFrete) ...[
                   const SizedBox(height: 10),
                   Container(
@@ -1839,8 +2010,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
         const SizedBox(height: 20),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor:
-            bloquearPorRaio ? Colors.grey.shade400 : AppColors.primaria,
+            backgroundColor: bloquearPorRaio
+                ? Colors.grey.shade400
+                : AppColors.primaria,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -2217,10 +2389,15 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
               ? precoClube
               : precoNormal;
 
+          final String? observacaoCorte = CartObservacoesService.obterCorte(
+            prodId,
+          );
+
           itensPayload.add({
             'produto_id': prodId,
             'quantidade': quantidadeFinal,
             'preco_unitario': precoEfetivo,
+            'observacao_corte': observacaoCorte,
           });
         }
       });
@@ -2282,8 +2459,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
 
         final double reciboTotal = _valorTotalFinal;
 
-        // Limpa o carrinho em memória e no SharedPreferences
+        // Limpa o carrinho e as observações de corte em memória e no SharedPreferences
         setState(() => widget.carrinho.clear());
+        CartObservacoesService.limparTudo();
         try {
           final prefs = await SharedPreferences.getInstance();
           final todasAsChaves = prefs.getKeys();
@@ -2486,9 +2664,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     ),
                     onPressed: () {
                       Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(
-                          builder: (_) => const AuthScreen(),
-                        ),
+                        MaterialPageRoute(builder: (_) => const AuthScreen()),
                             (route) => false,
                       );
                     },

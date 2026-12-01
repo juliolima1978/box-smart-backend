@@ -156,7 +156,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;
     if (nome.contains('tomate')) return 150;
-    if (nome.contains('batata')) return 180;
+    if (nome.contains('batata lavada')) return 180;
     if (nome.contains('cebola')) return 160;
     if (nome.contains('limão') || nome.contains('limao')) return 100;
     if (nome.contains('manga')) return 350;

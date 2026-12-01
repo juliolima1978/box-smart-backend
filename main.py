@@ -2391,11 +2391,16 @@ def listar_pedidos_admin(status: Optional[str] = None, db: Session = Depends(get
             if item.produto and getattr(item.produto, 'categoria', None):
                 cat_nome = item.produto.categoria.nome
 
+            unidade_prod = getattr(item.produto, 'unidade', 'un') if item.produto else 'un'
+            peso_medio = getattr(item.produto, 'peso_medio_unidade', None) if item.produto else None
+
             itens_lista.append({
                 "id": item.id,
                 "produto_id": item.produto_id,
                 "nome": item.produto.nome if item.produto else "Produto",
                 "quantidade": item.quantidade,
+                "unidade": unidade_prod,
+                "peso_medio_unidade": float(peso_medio) if peso_medio else None,
                 "preco_unitario": float(item.preco_unitario if item.preco_unitario is not None else 0.0),
                 "observacao_corte": getattr(item, 'observacao_corte', None),
                 "imagem_url": getattr(item.produto, 'imagem_url', None) if item.produto else None,

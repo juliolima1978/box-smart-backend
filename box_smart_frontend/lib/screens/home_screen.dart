@@ -10,6 +10,7 @@ import 'box_prime_screen.dart';
 import 'categoria_produtos_screen.dart' hide ProdutoCard;
 import 'favorites_screen.dart';
 import 'notificacoes_screen.dart';
+//import 'profile_screen.dart';
 import '../main.dart';
 import 'cart_screen.dart';
 import 'produto_detalhe_screen.dart';
@@ -41,6 +42,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Set<int> _favoritosIds = {};
 
   String _logoUrl = '';
+  Color _appBarCorFundo = AppColors.primariaClara;
+  Color _appBarCorIcones = Colors.white;
+  String _appBarTituloTexto = 'BOX SMART';
+  bool _appBarExibirLogo = true;
+
   Map<String, dynamic> _footerData = {};
   bool _carregandoConfig = true;
 
@@ -81,8 +87,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _totalNotificacoesNaoLidas = 0;
   DateTime? _ultimoTempoVoltar;
 
-
-  // Adicione junto às variáveis de estado de _HomeScreenState:
   Timer? _campanhaTimer;
 
   void _iniciarTimerCampanha() {
@@ -164,6 +168,158 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Bloqueia itens industrializados, bebidas e limpeza para evitar falsos
+  /// positivos por sabor/aroma no nome (ex.: "Detergente Ypê Limão 500ml").
+  bool _ehProdutoIndustrializadoOuNaoHortifruti(
+      String nomeLower,
+      String unLower,
+      ) {
+    const unidadesFixas = [
+      'un',
+      'und',
+      'unidade',
+      'unidades',
+      'pct',
+      'pacote',
+      'cx',
+      'caixa',
+      'fr',
+      'frasco',
+      'gf',
+      'garrafa',
+      'lt',
+      'lata',
+      'ml',
+      'l',
+      'litro',
+      'bd',
+      'bandeja',
+      'sc',
+      'saco',
+    ];
+    if (unidadesFixas.contains(unLower)) {
+      return true;
+    }
+
+    const palavrasBloqueadas = [
+      'detergente',
+      'sabão',
+      'sabao',
+      'sabonete',
+      'amaciante',
+      'desinfetante',
+      'água sanitária',
+      'agua sanitaria',
+      'limpador',
+      'esponja',
+      'shampoo',
+      'condicionador',
+      'creme',
+      'suco',
+      'néctar',
+      'nectar',
+      'refrigerante',
+      'refresco',
+      'chá',
+      'cha ',
+      'molho',
+      'extrato',
+      'polpa',
+      'ketchup',
+      'catchup',
+      'biscoito',
+      'bolacha',
+      'bala',
+      'chiclete',
+      'gelatina',
+      'iogurte',
+      'doce',
+      'geleia',
+      'geléia',
+      'bolo',
+      'sorvete',
+      'picolé',
+      'picole',
+      'tempero',
+      'caldo',
+      'essência',
+      'essencia',
+      'aroma',
+      'ypê',
+      'ype',
+      'limpol',
+      'minuano',
+      '500ml',
+      '1l',
+      '2l',
+    ];
+
+    return palavrasBloqueadas.any((p) => nomeLower.contains(p));
+  }
+
+  bool _eVariavelPorPeso(Map<String, dynamic> prod) {
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
+    final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final dynamic varPeso =
+        prod['variavel_por_peso'] ??
+            prod['peso_variavel'] ??
+            prod['fracionado'] ??
+            prod['pesavel'];
+
+    if (varPeso == true ||
+        varPeso == 1 ||
+        varPeso.toString().toLowerCase() == 'true') {
+      return true;
+    }
+    if (['kg', 'quilo', 'quilos'].contains(un) || un.startsWith('kg')) {
+      return true;
+    }
+    if (_ehProdutoIndustrializadoOuNaoHortifruti(nome, un)) {
+      return false;
+    }
+
+    const palavrasPesaveis = [
+      'patinho',
+      'alcatra',
+      'contra filé',
+      'contra-filé',
+      'contrafile',
+      'moída',
+      'moida',
+      'carne',
+      'frango',
+      'queijo',
+      'presunto',
+      'banana',
+      'maçã',
+      'maca',
+      'laranja',
+      'goiaba',
+      'tomate',
+      'batata lavada',
+      'cebola',
+      'mamão',
+      'mamao',
+      'manga',
+      'limão',
+      'limao',
+      'pão francês',
+      'pao frances',
+      'abacate',
+      'pera ',
+      'pêra',
+      'cenoura',
+      'chuchu',
+      'pimentão',
+      'pimentao',
+    ];
+
+    return palavrasPesaveis.any((p) => nome.contains(p));
+  }
+
   double get _valorTotalCarrinhoHome {
     double total = 0.0;
     _carrinho.forEach((prodId, qtdOrGramas) {
@@ -178,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   prodId),
           orElse: () => null,
         );
-        if (prod != null) {
+        if (prod != null && prod is Map<String, dynamic>) {
           final double precoNormal =
               double.tryParse(
                 prod['preco']?.toString().replaceAll(',', '.') ?? '',
@@ -196,52 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? precoClube
               : precoNormal;
 
-          final String nome = (prod['nome'] ?? '').toString().toLowerCase();
-          final String un = (prod['unidade'] ?? prod['unidade_medida'] ?? '')
-              .toString()
-              .trim()
-              .toLowerCase();
-          final dynamic varPeso =
-              prod['variavel_por_peso'] ??
-                  prod['peso_variavel'] ??
-                  prod['fracionado'] ??
-                  prod['pesavel'];
-          final bool pesavel =
-              varPeso == true ||
-                  varPeso == 1 ||
-                  varPeso.toString().toLowerCase() == 'true' ||
-                  ['kg', 'quilo', 'quilos', 'g', 'gramas'].contains(un) ||
-                  un.startsWith('kg') ||
-                  nome.contains('patinho') ||
-                  nome.contains('alcatra') ||
-                  nome.contains('contra') ||
-                  nome.contains('moída') ||
-                  nome.contains('carne') ||
-                  nome.contains('frango') ||
-                  nome.contains('queijo') ||
-                  nome.contains('presunto') ||
-                  nome.contains('banana') ||
-                  nome.contains('maçã') ||
-                  nome.contains('maca') ||
-                  nome.contains('laranja') ||
-                  nome.contains('tomate') ||
-                  nome.contains('batata') ||
-                  nome.contains('cebola') ||
-                  nome.contains('mamão') ||
-                  nome.contains('mamao') ||
-                  nome.contains('manga') ||
-                  nome.contains('limão') ||
-                  nome.contains('limao') ||
-                  nome.contains('francês') ||
-                  nome.contains('abacate') ||
-                  nome.contains('pera') ||
-                  nome.contains('pêra') ||
-                  nome.contains('cenoura') ||
-                  nome.contains('chuchu') ||
-                  nome.contains('pimentão') ||
-                  nome.contains('pimentao') ||
-                  nome.contains('kg');
-
+          final bool pesavel = _eVariavelPorPeso(prod);
           final double fator = pesavel
               ? (qtdOrGramas / 1000.0)
               : qtdOrGramas.toDouble();
@@ -327,11 +438,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Colors.white,
                         colorBlendMode: BlendMode.srcIn,
                       ),
-                      /*const Icon(
-                        Icons.shopping_bag_outlined,
-                        color: Colors.white,
-                        size: 16,
-                      ),*/
                       const SizedBox(width: 6),
                       Text(
                         '$qtdItens ${qtdItens == 1 ? 'item' : 'itens'}',
@@ -379,7 +485,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _carregarConfiguracoesApp() async {
     try {
-      final response = await http.get(
+      // 1. Configurações gerais (logo / footer)
+      final responseConfig = await http.get(
         Uri.parse('$baseUrl/api/config'),
         headers: {
           'Content-Type': 'application/json',
@@ -387,18 +494,52 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (mounted) {
-          setState(() {
-            _logoUrl = data['logo_url'] ?? '';
-            _footerData = data['footer'] ?? {};
-            _carregandoConfig = false;
-          });
-        }
+      if (responseConfig.statusCode == 200 && mounted) {
+        final data = json.decode(utf8.decode(responseConfig.bodyBytes));
+        setState(() {
+          _logoUrl = data['logo_url'] ?? '';
+          _footerData = data['footer'] ?? {};
+        });
+      }
+
+      // 2. Configurações dinâmicas da AppBar (vindas do Portal Admin)
+      final responseAppBar = await http.get(
+        Uri.parse('$baseUrl/api/configuracoes-app'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${widget.token}',
+        },
+      );
+
+      if (responseAppBar.statusCode == 200 && mounted) {
+        final appBarData = json.decode(utf8.decode(responseAppBar.bodyBytes));
+        final String? corFundoHex = appBarData['appbar_cor_fundo']?.toString();
+        final String? corIconesHex = appBarData['appbar_cor_icones']?.toString();
+        final String? logoAppBar = appBarData['appbar_logo_url']?.toString();
+
+        setState(() {
+          if (corFundoHex != null && corFundoHex.isNotEmpty) {
+            _appBarCorFundo = _parseCor(corFundoHex);
+          }
+          if (corIconesHex != null && corIconesHex.isNotEmpty) {
+            _appBarCorIcones = _parseCor(corIconesHex);
+          }
+          if (appBarData['appbar_titulo_texto'] != null &&
+              appBarData['appbar_titulo_texto'].toString().trim().isNotEmpty) {
+            _appBarTituloTexto =
+                appBarData['appbar_titulo_texto'].toString().trim();
+          }
+          if (appBarData['appbar_exibir_logo'] != null) {
+            _appBarExibirLogo = appBarData['appbar_exibir_logo'] == true;
+          }
+          if (logoAppBar != null && logoAppBar.trim().isNotEmpty) {
+            _logoUrl = logoAppBar.trim();
+          }
+        });
       }
     } catch (e) {
       debugPrint('Erro ao carregar configurações visuais: $e');
+    } finally {
       if (mounted) setState(() => _carregandoConfig = false);
     }
   }
@@ -651,6 +792,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return [];
   }
+
   @override
   Widget build(BuildContext context) {
     final barraCarrinho = _buildBarraCarrinhoFlutuante();
@@ -883,8 +1025,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 return CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    // TODO
-                    // 🌟 Reduzimos a altura para que o conteúdo invada o espaço da barra arredondada
                     SliverToBoxAdapter(
                       child: SizedBox(height: alturaCabecalho - 12),
                     ),
@@ -903,7 +1043,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Container(
               height: alturaCabecalho,
               decoration: BoxDecoration(
-                color: AppColors.primariaClara,//Colors.grey.shade50,
+                color: _appBarCorFundo,//AppColors.primariaClara,
                 borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(24),
                 ),
@@ -932,16 +1072,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           IconButton(
                             icon: Image.asset(
                               'assets/icones/circle-user (2).png',
-                              color: Colors.white, //AppColors.primaria,
+                              color: _appBarCorIcones, // antes era Colors.white
                               height: 26,
                             ),
                             iconSize: 22,
                             tooltip: 'Perfil',
                             onPressed: () {
-                              // 🌟 Verifica se é um convidado (sem token ou ID 0)
                               if (widget.clienteId == 0 ||
                                   widget.token.isEmpty) {
-                                // Exibe o modal elegante de boas-vindas que você criou
                                 showModalBottomSheet(
                                   context: context,
                                   isScrollControlled: true,
@@ -950,7 +1088,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const ConvidadoPerfilModal(),
                                 );
                               } else {
-                                // Se já estiver logado, abre o perfil normalmente
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -972,7 +1109,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   width: 24,
                                   height: 24,
                                   fit: BoxFit.contain,
-                                  color: Colors.white,//AppColors.primaria,
+                                  color: _appBarCorIcones, // antes era Colors.white
                                   colorBlendMode: BlendMode.srcIn,
                                 ),
                                 tooltip: 'Carrinho',
@@ -1050,7 +1187,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Image.asset(
                                     'assets/logogimptesc.png',
                                     fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) =>
+                                    errorBuilder:
+                                        (_, __, ___) =>
                                     const Text(
                                       'BOX SMART',
                                       style: TextStyle(
@@ -1058,8 +1196,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                             .primaria,
                                         fontSize: 15,
                                         fontWeight:
-                                        FontWeight.w900,
-                                        letterSpacing: 1.5,
+                                        FontWeight
+                                            .w900,
+                                        letterSpacing:
+                                        1.5,
                                       ),
                                     ),
                                   ),
@@ -1100,12 +1240,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: 22,
                               height: 22,
                               fit: BoxFit.contain,
-                              color: Colors.white, //AppColors.primaria,
+                              color: _appBarCorIcones, // antes era Colors.white
                               colorBlendMode: BlendMode.srcIn,
                             ),
                             tooltip: 'Meus Favoritos',
                             onPressed: () {
-                              // 🌟 Se for convidado, exibe o modal convidando para logar
                               if (widget.clienteId == 0 ||
                                   widget.token.isEmpty) {
                                 showModalBottomSheet(
@@ -1116,7 +1255,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const ConvidadoPerfilModal(),
                                 );
                               } else {
-                                // Se estiver logado, abre a tela de favoritos normalmente
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -1144,7 +1282,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Image.asset(
                                   'assets/icones/bell (1).png',
-                                  color: Colors.white, //AppColors.primaria,
+                                  color: _appBarCorIcones, // antes era Colors.white
                                   height: 22,
                                 ),
                                 if (_totalNotificacoesNaoLidas > 0 &&
@@ -1176,7 +1314,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                             onPressed: () {
-                              // 🌟 Se for convidado, exibe o modal
                               if (widget.clienteId == 0 ||
                                   widget.token.isEmpty) {
                                 showModalBottomSheet(
@@ -1187,7 +1324,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const ConvidadoPerfilModal(),
                                 );
                               } else {
-                                // Se estiver logado, abre as notificações
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -1274,7 +1410,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildSliverSecao(Map<String, dynamic> secao) {
     final String tipo = (secao['tipo'] ?? 'padrao').toString().toLowerCase();
     final String tituloSecao = secao['titulo'] ?? 'Seção';
-    // Chave única para identificar a página atual dos dots desta seção no mapa
     final String secaoKey = '${tituloSecao}_${secao.hashCode}';
 
     switch (tipo) {
@@ -1717,7 +1852,6 @@ class _HomeScreenState extends State<HomeScreen> {
           if (dataFim != null) {
             final diff = dataFim.difference(DateTime.now());
             if (diff.isNegative) {
-              // Campanha expirada: oculta automaticamente da vitrine
               return const SliverToBoxAdapter(child: SizedBox.shrink());
             }
             tempoRestante = diff;
@@ -1725,7 +1859,8 @@ class _HomeScreenState extends State<HomeScreen> {
           }
         }
 
-        final Color corFundo = (secao['cor_fundo'] != null &&
+        final Color corFundo =
+        (secao['cor_fundo'] != null &&
             secao['cor_fundo'].toString().isNotEmpty)
             ? _parseCor(secao['cor_fundo'].toString())
             : const Color(0xFF111827);
@@ -1736,33 +1871,42 @@ class _HomeScreenState extends State<HomeScreen> {
             ? _parseCor(secao['cor_fundo_secundaria'].toString())
             : Color.lerp(corFundo, Colors.black, 0.25) ?? corFundo;
 
-        final Color corDestaque = (secao['cor_destaque'] != null &&
+        final Color corDestaque =
+        (secao['cor_destaque'] != null &&
             secao['cor_destaque'].toString().isNotEmpty)
             ? _parseCor(secao['cor_destaque'].toString())
             : const Color(0xFFFACC15);
 
-        final Color corTexto = (secao['cor_texto'] != null &&
+        final Color corTexto =
+        (secao['cor_texto'] != null &&
             secao['cor_texto'].toString().isNotEmpty)
             ? _parseCor(secao['cor_texto'].toString())
             : Colors.white;
 
-        final String subtitulo =
-        (secao['subtitulo'] ?? '').toString().trim();
-        final String badgeTexto =
-        (secao['badge_texto'] ?? 'OFERTA ESPECIAL').toString().trim();
-        final String bannerTopoUrl =
-        (secao['banner_topo_url'] ?? '').toString().trim();
+        final String subtitulo = (secao['subtitulo'] ?? '').toString().trim();
+        final String badgeTexto = (secao['badge_texto'] ?? 'OFERTA ESPECIAL')
+            .toString()
+            .trim();
+        final String bannerTopoUrl = (secao['banner_topo_url'] ?? '')
+            .toString()
+            .trim();
 
         final int paginaAtualSecao = _paginasSecoes[secaoKey] ?? 0;
 
         String formatarContagem(Duration d) {
           final int dias = d.inDays;
-          final String horas =
-          d.inHours.remainder(24).toString().padLeft(2, '0');
-          final String mins =
-          d.inMinutes.remainder(60).toString().padLeft(2, '0');
-          final String segs =
-          d.inSeconds.remainder(60).toString().padLeft(2, '0');
+          final String horas = d.inHours
+              .remainder(24)
+              .toString()
+              .padLeft(2, '0');
+          final String mins = d.inMinutes
+              .remainder(60)
+              .toString()
+              .padLeft(2, '0');
+          final String segs = d.inSeconds
+              .remainder(60)
+              .toString()
+              .padLeft(2, '0');
           return dias > 0
               ? '${dias}d ${horas}h ${mins}m ${segs}s'
               : '${horas}h ${mins}m ${segs}s';
@@ -1789,7 +1933,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Banner opcional no topo da campanha (via URL)
                 if (bannerTopoUrl.startsWith('http'))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -1804,8 +1947,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-
-                // Cabeçalho temático: Selo + Cronômetro + Título + Subtítulo
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
@@ -1904,17 +2045,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 14),
-
-                // Carrossel horizontal contínuo com atualização sincronizada dos dots
                 SizedBox(
                   height: 310,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification is ScrollUpdateNotification &&
                           notification.metrics.maxScrollExtent > 0) {
-                        const double larguraItem = 187.0; // 175 (card) + 12 (margin)
+                        const double larguraItem = 187.0;
                         final int novoIndice =
                         (notification.metrics.pixels / larguraItem)
                             .round()
@@ -1982,10 +2120,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
-                // Indicadores de Página (Dots) adaptados à cor de destaque
                 if (produtosSecao.length > 1)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -2034,7 +2169,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 🏷️ Título da Seção alinhado com a margem padrão (16px)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
@@ -2047,15 +2181,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // 🔄 Carrossel ajustado sem espaçamento lateral esquerdo
                 SizedBox(
                   height: 310,
                   child: PageView.builder(
-                    // Zeramos o padding do PageView e ajustamos a fração para fluidez perfeita
                     controller: PageController(viewportFraction: 0.52),
-                    padEnds:
-                    false, // 👈 ESSA É A CHAVE! Impede que o PageView dê recuo automático nas pontas
+                    padEnds: false,
                     itemCount: produtosSecao.length,
                     onPageChanged: (index) {
                       setState(() {
@@ -2065,11 +2195,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (context, index) {
                       final prod = produtosSecao[index];
                       return Container(
-                        // Margem apenas leve entre os cards, sem empurrar o primeiro
                         margin: EdgeInsets.only(
-                          left: index == 0
-                              ? 16
-                              : 6, // 👈 O primeiro card gruda perfeitamente na margem de 16px da tela
+                          left: index == 0 ? 16 : 6,
                           right: 6,
                         ),
                         child: ProdutoCard(
@@ -2110,7 +2237,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // 🔘 Indicadores de Página (Dots em formato de pílula)
                 if (produtosSecao.length > 1)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -2481,11 +2607,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // --- LOGO E SLOGAN ---
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              //Image.asset('assets/logogimptesc1.png', height: 48,),
               const Icon(
                 Icons.store_mall_directory_rounded,
                 color: Colors.white,
@@ -2515,8 +2639,6 @@ class _HomeScreenState extends State<HomeScreen> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-
-          // --- REDES SOCIAIS ---
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -2542,8 +2664,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 32),
-
-          // --- SEÇÃO: BAIXE NOSSO APLICATIVO ---
           const Text(
             'Baixe nosso aplicativo',
             style: TextStyle(
@@ -2588,8 +2708,6 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 32),
           const Divider(color: Colors.white24, thickness: 1),
           const SizedBox(height: 20),
-
-          // --- LINKS DE ATENDIMENTO ---
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 20,
@@ -2626,8 +2744,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 24),
-
-          // --- COPYRIGHT E PAGAMENTOS ---
           const Text(
             '© 2026 MGBE Tecnologia e sistemas. Todos os direitos reservados.',
             style: TextStyle(color: Colors.white60, fontSize: 11),
@@ -2756,14 +2872,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       () => _lancarUrlExterna(redesSociais['whatsapp']),
                 ),
               if (redesSociais['whatsapp'] != null) const SizedBox(width: 12),
-
               if (redesSociais['instagram'] != null)
                 _buildSocialIcon(
                   Icons.camera_alt,
                       () => _lancarUrlExterna(redesSociais['instagram']),
                 ),
               if (redesSociais['instagram'] != null) const SizedBox(width: 12),
-
               if (redesSociais['facebook'] != null)
                 _buildSocialIcon(
                   Icons.facebook,
