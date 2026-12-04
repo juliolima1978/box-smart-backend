@@ -11,6 +11,9 @@ import 'endereco_screen.dart';
 import '../main.dart';
 import 'produto_detalhe_screen.dart';
 import 'checkout_flow_screen.dart';
+import '../services/cart_observacoes_service.dart';
+import '../widgets/seletor_maturacao_modal.dart';
+import '../widgets/seletor_corte_modal.dart';
 
 class CpfInputFormatter extends TextInputFormatter {
   @override
@@ -206,6 +209,8 @@ class _CartScreenState extends State<CartScreen> {
 
     final String nome = (prod['nome'] ?? '').toString().toLowerCase();
     if (nome.contains('banana')) return 150;
+    //if (nome.contains('filé de frango')) return 100;
+    if (nome.contains('frango inteiro')) return 2500;
     if (nome.contains('goiaba')) return 350;
     if (nome.contains('francês')) return 50;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
@@ -1461,368 +1466,481 @@ class _CartScreenState extends State<CartScreen> {
                               color: Colors.grey.shade200,
                             ),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () =>
-                                      _abrirDetalhesDoItem(item),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 60,
-                                        height: 60,
-                                        padding: const EdgeInsets.all(4),
-                                        child: item['imagem_url'] != null &&
-                                            item['imagem_url']
-                                                .toString()
-                                                .startsWith('http')
-                                            ? Image.network(
-                                          item['imagem_url'],
-                                          fit: BoxFit.contain,
-                                        )
-                                            : const Icon(
-                                          Icons.shopping_bag,
-                                          size: 30,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              item['nome'],
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight:
-                                                FontWeight.bold,
-                                              ),
-                                              maxLines: 1,
-                                              overflow:
-                                              TextOverflow.ellipsis,
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () =>
+                                          _abrirDetalhesDoItem(item),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 60,
+                                            height: 60,
+                                            padding: const EdgeInsets.all(4),
+                                            child: item['imagem_url'] != null &&
+                                                item['imagem_url']
+                                                    .toString()
+                                                    .startsWith('http')
+                                                ? Image.network(
+                                              item['imagem_url'],
+                                              fit: BoxFit.contain,
+                                            )
+                                                : const Icon(
+                                              Icons.shopping_bag,
+                                              size: 30,
+                                              color: Colors.grey,
                                             ),
-                                            const SizedBox(height: 4),
-                                            Wrap(
-                                              spacing: 4,
-                                              runSpacing: 2,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
                                               crossAxisAlignment:
-                                              WrapCrossAlignment
-                                                  .center,
+                                              CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  pesavel
-                                                      ? 'R\$ ${item['subtotal'].toStringAsFixed(2).replaceAll('.', ',')}'
-                                                      : 'R\$ ${item['preco_efetivo'].toStringAsFixed(2).replaceAll('.', ',')}',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
+                                                  item['nome'],
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
                                                     fontWeight:
                                                     FontWeight.bold,
-                                                    color: item['tem_clube']
-                                                        ? const Color(
-                                                      0xFFD97706,
-                                                    )
-                                                        : Colors.black87,
                                                   ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                  TextOverflow.ellipsis,
                                                 ),
-                                                if (item['tem_clube']) ...[
-                                                  Text(
-                                                    pesavel
-                                                        ? 'R\$ ${(item['preco_normal'] * (item['quantidade'] / 1000.0)).toStringAsFixed(2).replaceAll('.', ',')}'
-                                                        : 'R\$ ${item['preco_normal'].toStringAsFixed(2).replaceAll('.', ',')}',
-                                                    style:
-                                                    const TextStyle(
-                                                      fontSize: 9,
-                                                      color: Colors.grey,
-                                                      decoration:
-                                                      TextDecoration
-                                                          .lineThrough,
-                                                    ),
-                                                  ),
-                                                  Container(
-                                                    padding:
-                                                    const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 3,
-                                                      vertical: 1,
-                                                    ),
-                                                    decoration:
-                                                    BoxDecoration(
-                                                      color: const Color(
-                                                        0xFFFEF3C7,
-                                                      ),
-                                                      borderRadius:
-                                                      BorderRadius
-                                                          .circular(
-                                                        4,
-                                                      ),
-                                                    ),
-                                                    child: const Text(
-                                                      'CLUBE',
+                                                const SizedBox(height: 4),
+                                                Wrap(
+                                                  spacing: 4,
+                                                  runSpacing: 2,
+                                                  crossAxisAlignment:
+                                                  WrapCrossAlignment
+                                                      .center,
+                                                  children: [
+                                                    Text(
+                                                      pesavel
+                                                          ? 'R\$ ${item['subtotal'].toStringAsFixed(2).replaceAll('.', ',')}'
+                                                          : 'R\$ ${item['preco_efetivo'].toStringAsFixed(2).replaceAll('.', ',')}',
                                                       style: TextStyle(
-                                                        fontSize: 7,
+                                                        fontSize: 12,
                                                         fontWeight:
-                                                        FontWeight
-                                                            .bold,
-                                                        color: Color(
+                                                        FontWeight.bold,
+                                                        color: item['tem_clube']
+                                                            ? const Color(
                                                           0xFFD97706,
+                                                        )
+                                                            : Colors.black87,
+                                                      ),
+                                                    ),
+                                                    if (item['tem_clube']) ...[
+                                                      Text(
+                                                        pesavel
+                                                            ? 'R\$ ${(item['preco_normal'] * (item['quantidade'] / 1000.0)).toStringAsFixed(2).replaceAll('.', ',')}'
+                                                            : 'R\$ ${item['preco_normal'].toStringAsFixed(2).replaceAll('.', ',')}',
+                                                        style:
+                                                        const TextStyle(
+                                                          fontSize: 9,
+                                                          color: Colors.grey,
+                                                          decoration:
+                                                          TextDecoration
+                                                              .lineThrough,
                                                         ),
                                                       ),
+                                                      Container(
+                                                        padding:
+                                                        const EdgeInsets
+                                                            .symmetric(
+                                                          horizontal: 3,
+                                                          vertical: 1,
+                                                        ),
+                                                        decoration:
+                                                        BoxDecoration(
+                                                          color: const Color(
+                                                            0xFFFEF3C7,
+                                                          ),
+                                                          borderRadius:
+                                                          BorderRadius
+                                                              .circular(
+                                                            4,
+                                                          ),
+                                                        ),
+                                                        child: const Text(
+                                                          'CLUBE',
+                                                          style: TextStyle(
+                                                            fontSize: 7,
+                                                            fontWeight:
+                                                            FontWeight
+                                                                .bold,
+                                                            color: Color(
+                                                              0xFFD97706,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                                if (vendaPorUnidadeEstimada) ...[
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    '$unidadesEstimadas un (~${(item['quantidade'] / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg) × R\$ ${item['preco_efetivo'].toStringAsFixed(2).replaceAll('.', ',')}/kg',
+                                                    style: const TextStyle(
+                                                      fontSize: 10.5,
+                                                      color: Colors.grey,
+                                                    ),
+                                                  ),
+                                                ] else if (pesavel) ...[
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    '${(item['quantidade'] / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg × R\$ ${item['preco_efetivo'].toStringAsFixed(2).replaceAll('.', ',')}/kg',
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: Colors.grey,
                                                     ),
                                                   ),
                                                 ],
+
                                               ],
                                             ),
-                                            if (vendaPorUnidadeEstimada) ...[
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                '$unidadesEstimadas un (~${(item['quantidade'] / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg) × R\$ ${item['preco_efetivo'].toStringAsFixed(2).replaceAll('.', ',')}/kg',
-                                                style: const TextStyle(
-                                                  fontSize: 10.5,
-                                                  color: Colors.grey,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Column(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.end,
+                                    children: [
+                                      InkWell(
+                                        onTap: () {
+                                          final String nomeRemovido =
+                                          item['nome'];
+                                          final int idRemovido = item['id'];
+                                          final int qtdRemovida =
+                                          item['quantidade'];
+
+                                          setState(() {
+                                            widget.carrinho
+                                                .remove(idRemovido);
+                                            CartObservacoesService.removerCorte(idRemovido);
+                                          });
+
+                                          _buscarRecomendacoes();
+                                          _calcularFreteBackend();
+
+                                          final messenger =
+                                          ScaffoldMessenger.of(context);
+                                          messenger.hideCurrentSnackBar();
+
+                                          messenger.showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                '$nomeRemovido removido do carrinho',
+                                              ),
+                                              duration: const Duration(
+                                                seconds: 2,
+                                              ),
+                                              behavior:
+                                              SnackBarBehavior.floating,
+                                              dismissDirection:
+                                              DismissDirection
+                                                  .horizontal,
+                                              margin: const EdgeInsets.only(
+                                                left: 16,
+                                                right: 16,
+                                                bottom: 20,
+                                              ),
+                                              action: SnackBarAction(
+                                                label: 'DESFAZER',
+                                                textColor: Colors.amber,
+                                                onPressed: () {
+                                                  messenger
+                                                      .hideCurrentSnackBar();
+                                                  if (!mounted) return;
+
+                                                  setState(() {
+                                                    widget.carrinho[
+                                                    idRemovido] =
+                                                        qtdRemovida;
+                                                  });
+
+                                                  _buscarRecomendacoes();
+                                                  _calcularFreteBackend();
+                                                },
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 6.0,
+                                            right: 4.0,
+                                          ),
+                                          child: Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: Colors.red.shade400,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade100,
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            IconButton(
+                                              constraints:
+                                              const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              padding: EdgeInsets.zero,
+                                              icon: const Icon(
+                                                Icons.remove,
+                                                size: 16,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  if (vendaPorUnidadeEstimada) {
+                                                    final int novasUn =
+                                                        unidadesEstimadas - 1;
+                                                    if (novasUn > 0) {
+                                                      widget.carrinho[
+                                                      item['id']] =
+                                                          novasUn *
+                                                              pesoMedioGramas;
+                                                    } else {
+                                                      widget.carrinho.remove(
+                                                        item['id'],
+                                                      );
+                                                      CartObservacoesService.removerCorte(item['id']);
+                                                      _buscarRecomendacoes();
+                                                    }
+                                                  } else if (pesavel) {
+                                                    if (widget.carrinho[
+                                                    item['id']]! >
+                                                        250) {
+                                                      widget.carrinho[
+                                                      item['id']] =
+                                                          widget.carrinho[
+                                                          item[
+                                                          'id']]! -
+                                                              250;
+                                                    } else {
+                                                      widget.carrinho.remove(
+                                                        item['id'],
+                                                      );
+                                                      CartObservacoesService.removerCorte(item['id']);
+                                                      _buscarRecomendacoes();
+
+                                                    }
+                                                  } else {
+                                                    if (widget.carrinho[
+                                                    item['id']]! >
+                                                        1) {
+                                                      widget.carrinho[
+                                                      item['id']] =
+                                                          widget.carrinho[
+                                                          item[
+                                                          'id']]! -
+                                                              1;
+                                                    } else {
+                                                      widget.carrinho.remove(
+                                                        item['id'],
+                                                      );
+                                                      CartObservacoesService.removerCorte(item['id']);
+                                                      _buscarRecomendacoes();
+                                                    }
+                                                  }
+                                                });
+                                                _calcularFreteBackend();
+                                              },
+                                            ),
+                                            InkWell(
+                                              onTap: () =>
+                                                  _mostrarDialogoEditarQuantidade(
+                                                    item,
+                                                  ),
+                                              borderRadius:
+                                              BorderRadius.circular(4),
+                                              child: Padding(
+                                                padding: const EdgeInsets
+                                                    .symmetric(
+                                                  horizontal: 6,
+                                                  vertical: 4,
+                                                ),
+                                                child: Text(
+                                                  vendaPorUnidadeEstimada
+                                                      ? '$unidadesEstimadas un'
+                                                      : (pesavel
+                                                      ? '${(item['quantidade'] / 1000.0).toStringAsFixed(3).replaceAll('.', ',')}kg'
+                                                      : '${item['quantidade']}'),
+                                                  style: const TextStyle(
+                                                    fontWeight:
+                                                    FontWeight.bold,
+                                                    fontSize: 13,
+                                                    decoration: TextDecoration
+                                                        .underline,
+                                                    decorationStyle:
+                                                    TextDecorationStyle
+                                                        .dotted,
+                                                  ),
                                                 ),
                                               ),
-                                            ] else if (pesavel) ...[
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                '${(item['quantidade'] / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg × R\$ ${item['preco_efetivo'].toStringAsFixed(2).replaceAll('.', ',')}/kg',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.grey,
-                                                ),
+                                            ),
+                                            IconButton(
+                                              constraints:
+                                              const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
                                               ),
-                                            ],
+                                              padding: EdgeInsets.zero,
+                                              icon: const Icon(
+                                                Icons.add,
+                                                size: 16,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  if (vendaPorUnidadeEstimada) {
+                                                    widget.carrinho[
+                                                    item['id']] =
+                                                        (unidadesEstimadas +
+                                                            1) *
+                                                            pesoMedioGramas;
+                                                  } else if (pesavel) {
+                                                    widget.carrinho[
+                                                    item['id']] =
+                                                        widget.carrinho[
+                                                        item['id']]! +
+                                                            250;
+                                                  } else {
+                                                    widget.carrinho[
+                                                    item['id']] =
+                                                        widget.carrinho[
+                                                        item['id']]! +
+                                                            1;
+                                                  }
+                                                });
+                                                _calcularFreteBackend();
+                                              },
+                                            ),
                                           ],
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.end,
-                                children: [
-                                  InkWell(
-                                    onTap: () {
-                                      final String nomeRemovido =
-                                      item['nome'];
-                                      final int idRemovido = item['id'];
-                                      final int qtdRemovida =
-                                      item['quantidade'];
-
-                                      setState(() {
-                                        widget.carrinho
-                                            .remove(idRemovido);
-                                      });
-
-                                      _buscarRecomendacoes();
-                                      _calcularFreteBackend();
-
-                                      final messenger =
-                                      ScaffoldMessenger.of(context);
-                                      messenger.hideCurrentSnackBar();
-
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            '$nomeRemovido removido do carrinho',
-                                          ),
-                                          duration: const Duration(
-                                            seconds: 2,
-                                          ),
-                                          behavior:
-                                          SnackBarBehavior.floating,
-                                          dismissDirection:
-                                          DismissDirection
-                                              .horizontal,
-                                          margin: const EdgeInsets.only(
-                                            left: 16,
-                                            right: 16,
-                                            bottom: 20,
-                                          ),
-                                          action: SnackBarAction(
-                                            label: 'DESFAZER',
-                                            textColor: Colors.amber,
-                                            onPressed: () {
-                                              messenger
-                                                  .hideCurrentSnackBar();
-                                              if (!mounted) return;
-
-                                              setState(() {
-                                                widget.carrinho[
-                                                idRemovido] =
-                                                    qtdRemovida;
-                                              });
-
-                                              _buscarRecomendacoes();
-                                              _calcularFreteBackend();
-                                            },
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 6.0,
-                                        right: 4.0,
-                                      ),
-                                      child: Icon(
-                                        Icons.delete_outline_rounded,
-                                        color: Colors.red.shade400,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade100,
-                                      borderRadius: BorderRadius.circular(
-                                        8,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        IconButton(
-                                          constraints:
-                                          const BoxConstraints(
-                                            minWidth: 32,
-                                            minHeight: 32,
-                                          ),
-                                          padding: EdgeInsets.zero,
-                                          icon: const Icon(
-                                            Icons.remove,
-                                            size: 16,
-                                          ),
-                                          onPressed: () {
-                                            setState(() {
-                                              if (vendaPorUnidadeEstimada) {
-                                                final int novasUn =
-                                                    unidadesEstimadas - 1;
-                                                if (novasUn > 0) {
-                                                  widget.carrinho[
-                                                  item['id']] =
-                                                      novasUn *
-                                                          pesoMedioGramas;
-                                                } else {
-                                                  widget.carrinho.remove(
-                                                    item['id'],
-                                                  );
-                                                  _buscarRecomendacoes();
-                                                }
-                                              } else if (pesavel) {
-                                                if (widget.carrinho[
-                                                item['id']]! >
-                                                    250) {
-                                                  widget.carrinho[
-                                                  item['id']] =
-                                                      widget.carrinho[
-                                                      item[
-                                                      'id']]! -
-                                                          250;
-                                                } else {
-                                                  widget.carrinho.remove(
-                                                    item['id'],
-                                                  );
-                                                  _buscarRecomendacoes();
-                                                }
-                                              } else {
-                                                if (widget.carrinho[
-                                                item['id']]! >
-                                                    1) {
-                                                  widget.carrinho[
-                                                  item['id']] =
-                                                      widget.carrinho[
-                                                      item[
-                                                      'id']]! -
-                                                          1;
-                                                } else {
-                                                  widget.carrinho.remove(
-                                                    item['id'],
-                                                  );
-                                                  _buscarRecomendacoes();
-                                                }
-                                              }
-                                            });
-                                            _calcularFreteBackend();
-                                          },
-                                        ),
-                                        InkWell(
-                                          onTap: () =>
-                                              _mostrarDialogoEditarQuantidade(
-                                                item,
-                                              ),
-                                          borderRadius:
-                                          BorderRadius.circular(4),
-                                          child: Padding(
-                                            padding: const EdgeInsets
-                                                .symmetric(
-                                              horizontal: 6,
-                                              vertical: 4,
-                                            ),
-                                            child: Text(
-                                              vendaPorUnidadeEstimada
-                                                  ? '$unidadesEstimadas un'
-                                                  : (pesavel
-                                                  ? '${(item['quantidade'] / 1000.0).toStringAsFixed(3).replaceAll('.', ',')}kg'
-                                                  : '${item['quantidade']}'),
-                                              style: const TextStyle(
-                                                fontWeight:
-                                                FontWeight.bold,
-                                                fontSize: 13,
-                                                decoration: TextDecoration
-                                                    .underline,
-                                                decorationStyle:
-                                                TextDecorationStyle
-                                                    .dotted,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          constraints:
-                                          const BoxConstraints(
-                                            minWidth: 32,
-                                            minHeight: 32,
-                                          ),
-                                          padding: EdgeInsets.zero,
-                                          icon: const Icon(
-                                            Icons.add,
-                                            size: 16,
-                                          ),
-                                          onPressed: () {
-                                            setState(() {
-                                              if (vendaPorUnidadeEstimada) {
-                                                widget.carrinho[
-                                                item['id']] =
-                                                    (unidadesEstimadas +
-                                                        1) *
-                                                        pesoMedioGramas;
-                                              } else if (pesavel) {
-                                                widget.carrinho[
-                                                item['id']] =
-                                                    widget.carrinho[
-                                                    item['id']]! +
-                                                        250;
-                                              } else {
-                                                widget.carrinho[
-                                                item['id']] =
-                                                    widget.carrinho[
-                                                    item['id']]! +
-                                                        1;
-                                              }
-                                            });
-                                            _calcularFreteBackend();
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ],
+                              ),
+                              Builder(
+                                builder: (context) {
+                                  final bool ehHortifruti =
+                                  SeletorMaturacaoModal.ehHortifrutiMaturavel(item['produto_raw']);
+                                  final String? obsAtual = CartObservacoesService.obterCorte(item['id']);
+                                  final bool temPreferencia = obsAtual != null && obsAtual.isNotEmpty;
+
+                                  // Só exibe o rodapé se for hortifrúti maturável OU se já houver um corte/observação escolhido
+                                  if (!ehHortifruti && !temPreferencia) {
+                                    return const SizedBox.shrink();
+                                  }
+
+                                  // Formata o texto caso o corte tenha sido salvo apenas como "Em bifes" sem prefixo
+                                  String textoExibicao = obsAtual ?? '';
+                                  if (temPreferencia &&
+                                      !ehHortifruti &&
+                                      !textoExibicao.toLowerCase().startsWith('corte') &&
+                                      !textoExibicao.toLowerCase().startsWith('maturação')) {
+                                    textoExibicao = 'Corte: $textoExibicao';
+                                  }
+
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: InkWell(
+                                      onTap: () async {
+                                        if (ehHortifruti) {
+                                          final alterou = await SeletorMaturacaoModal.abrir(
+                                            context,
+                                            produtoId: item['id'],
+                                            nomeProduto: item['nome'],
+                                            totalUnidades: unidadesEstimadas,
+                                          );
+                                          if (alterou && mounted) {
+                                            setState(() {});
+                                          }
+                                        } else {
+                                          // Abre os detalhes do item ou o modal de corte para alterar
+                                          await _abrirDetalhesDoItem(item);
+                                        }
+                                      },
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 7,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: temPreferencia
+                                              ? Colors.green.shade50
+                                              : Colors.grey.shade100,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: temPreferencia
+                                                ? Colors.green.shade300
+                                                : Colors.grey.shade300,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              temPreferencia
+                                                  ? Icons.check_circle_outline
+                                                  : Icons.tune_rounded,
+                                              size: 15,
+                                              color: temPreferencia
+                                                  ? Colors.green.shade800
+                                                  : Colors.grey.shade700,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                temPreferencia
+                                                    ? textoExibicao
+                                                    : 'Escolher maturação (maduros / verdes)',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: temPreferencia
+                                                      ? FontWeight.w600
+                                                      : FontWeight.normal,
+                                                  color: temPreferencia
+                                                      ? Colors.green.shade900
+                                                      : Colors.grey.shade800,
+                                                ),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 16,
+                                              color: temPreferencia
+                                                  ? Colors.green.shade800
+                                                  : Colors.grey.shade600,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),

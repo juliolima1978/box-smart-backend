@@ -688,6 +688,8 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     }
 
     if (nome.contains('banana')) return 150;
+    //if (nome.contains('filé de frango')) return 100;
+    if (nome.contains('frango inteiro')) return 2500;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;
     if (nome.contains('francês') || nome.contains('frances')) return 50;
@@ -965,11 +967,21 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     final String? imgUrl = prod['imagem_url'];
                     final String? observacaoCorte =
                     CartObservacoesService.obterCorte(prodId);
+                    final bool temObs =
+                        observacaoCorte != null && observacaoCorte.trim().isNotEmpty;
+                    final bool ehMaturacao =
+                        temObs && observacaoCorte.toLowerCase().startsWith('maturação');
+
+                    final String textoObsFormatado = !temObs
+                        ? ''
+                        : (ehMaturacao ||
+                        observacaoCorte.toLowerCase().startsWith('corte:')
+                        ? observacaoCorte
+                        : 'Corte: $observacaoCorte');
 
                     final double precoNormal =
                         double.tryParse(
-                          prod['preco']?.toString().replaceAll(',', '.') ??
-                              '',
+                          prod['preco']?.toString().replaceAll(',', '.') ?? '',
                         ) ??
                             0.0;
                     final dynamic precoClubeRaw = prod['preco_clube'];
@@ -979,14 +991,11 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                     ) ??
                         0.0)
                         : 0.0;
-                    final double precoEfetivo = (precoClube > 0)
-                        ? precoClube
-                        : precoNormal;
+                    final double precoEfetivo =
+                    (precoClube > 0) ? precoClube : precoNormal;
 
                     final bool pesavel = _eVariavelPorPeso(prod);
-                    final int? pesoMedioGramas = _obterPesoMedioUnitarioGramas(
-                      prod,
-                    );
+                    final int? pesoMedioGramas = _obterPesoMedioUnitarioGramas(prod);
                     final bool vendaPorUnidadeEstimada =
                         pesavel && pesoMedioGramas != null;
                     final int unidadesEstimadas = vendaPorUnidadeEstimada
@@ -997,214 +1006,220 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
                         ? precoEfetivo * (qtdOrGramas / 1000.0)
                         : precoEfetivo * qtdOrGramas;
 
-                    return Row(
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 45,
-                          height: 45,
-                          padding: const EdgeInsets.all(2),
-                          child: imgUrl != null && imgUrl.startsWith('http')
-                              ? Image.network(imgUrl, fit: BoxFit.contain)
-                              : const Icon(
-                            Icons.shopping_bag,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                nome,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                vendaPorUnidadeEstimada
-                                    ? '$unidadesEstimadas un (~${(qtdOrGramas / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg) · R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}/kg'
-                                    : 'R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}${pesavel ? '/kg' : ''}',
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              if (observacaoCorte != null &&
-                                  observacaoCorte.trim().isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red.shade50,
-                                    borderRadius: BorderRadius.circular(5),
-                                    border: Border.all(
-                                      color: Colors.red.shade200,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.content_cut_rounded,
-                                        size: 11,
-                                        color: Colors.redAccent,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          'Corte: $observacaoCorte',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.red.shade900,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                        Row(
                           children: [
-                            Text(
-                              'R\$ ${totalItem.toStringAsFixed(2).replaceAll('.', ',')}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primaria,
+                            Container(
+                              width: 45,
+                              height: 45,
+                              padding: const EdgeInsets.all(2),
+                              child: imgUrl != null && imgUrl.startsWith('http')
+                                  ? Image.network(imgUrl, fit: BoxFit.contain)
+                                  : const Icon(
+                                Icons.shopping_bag,
+                                color: Colors.grey,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      if (vendaPorUnidadeEstimada) {
-                                        final int novasUn =
-                                            unidadesEstimadas - 1;
-                                        if (novasUn > 0) {
-                                          widget.carrinho[prodId] =
-                                              novasUn * pesoMedioGramas;
-                                        } else {
-                                          widget.carrinho.remove(prodId);
-                                          CartObservacoesService.removerCorte(
-                                            prodId,
-                                          );
-                                        }
-                                      } else if (pesavel) {
-                                        if (qtdOrGramas > 250) {
-                                          widget.carrinho[prodId] =
-                                              qtdOrGramas - 250;
-                                        } else {
-                                          widget.carrinho.remove(prodId);
-                                          CartObservacoesService.removerCorte(
-                                            prodId,
-                                          );
-                                        }
-                                      } else {
-                                        if (qtdOrGramas > 1) {
-                                          widget.carrinho[prodId] =
-                                              qtdOrGramas - 1;
-                                        } else {
-                                          widget.carrinho.remove(prodId);
-                                          CartObservacoesService.removerCorte(
-                                            prodId,
-                                          );
-                                        }
-                                      }
-                                    });
-                                    _revalidarCupomSeAtivo();
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: Colors.grey.shade300,
-                                      ),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Icon(Icons.remove, size: 12),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                  child: Text(
-                                    vendaPorUnidadeEstimada
-                                        ? '$unidadesEstimadas un'
-                                        : (pesavel
-                                        ? '${(qtdOrGramas / 1000.0).toStringAsFixed(3).replaceAll('.', ',')}kg'
-                                        : '$qtdOrGramas'),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    nome,
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      if (vendaPorUnidadeEstimada) {
-                                        widget.carrinho[prodId] =
-                                            (unidadesEstimadas + 1) *
-                                                pesoMedioGramas;
-                                      } else if (pesavel) {
-                                        widget.carrinho[prodId] =
-                                            qtdOrGramas + 250;
-                                      } else {
-                                        widget.carrinho[prodId] =
-                                            qtdOrGramas + 1;
-                                      }
-                                    });
-                                    _revalidarCupomSeAtivo();
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: Colors.grey.shade300,
-                                      ),
-                                      borderRadius: BorderRadius.circular(4),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    vendaPorUnidadeEstimada
+                                        ? '$unidadesEstimadas un (~${(qtdOrGramas / 1000.0).toStringAsFixed(3).replaceAll('.', ',')} kg) · R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}/kg'
+                                        : 'R\$ ${precoEfetivo.toStringAsFixed(2).replaceAll('.', ',')}${pesavel ? '/kg' : ''}',
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      color: Colors.grey,
                                     ),
-                                    child: const Icon(Icons.add, size: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'R\$ ${totalItem.toStringAsFixed(2).replaceAll('.', ',')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primaria,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      widget.carrinho.remove(prodId);
-                                      CartObservacoesService.removerCorte(
-                                        prodId,
-                                      );
-                                    });
-                                    _revalidarCupomSeAtivo();
-                                  },
-                                  child: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 16,
-                                    color: Colors.red,
-                                  ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          if (vendaPorUnidadeEstimada) {
+                                            final int novasUn = unidadesEstimadas - 1;
+                                            if (novasUn > 0) {
+                                              widget.carrinho[prodId] =
+                                                  novasUn * pesoMedioGramas;
+                                            } else {
+                                              widget.carrinho.remove(prodId);
+                                              CartObservacoesService.removerCorte(
+                                                prodId,
+                                              );
+                                            }
+                                          } else if (pesavel) {
+                                            if (qtdOrGramas > 250) {
+                                              widget.carrinho[prodId] =
+                                                  qtdOrGramas - 250;
+                                            } else {
+                                              widget.carrinho.remove(prodId);
+                                              CartObservacoesService.removerCorte(
+                                                prodId,
+                                              );
+                                            }
+                                          } else {
+                                            if (qtdOrGramas > 1) {
+                                              widget.carrinho[prodId] = qtdOrGramas - 1;
+                                            } else {
+                                              widget.carrinho.remove(prodId);
+                                              CartObservacoesService.removerCorte(
+                                                prodId,
+                                              );
+                                            }
+                                          }
+                                        });
+                                        _revalidarCupomSeAtivo();
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                            color: Colors.grey.shade300,
+                                          ),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Icon(Icons.remove, size: 12),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      child: Text(
+                                        vendaPorUnidadeEstimada
+                                            ? '$unidadesEstimadas un'
+                                            : (pesavel
+                                            ? '${(qtdOrGramas / 1000.0).toStringAsFixed(3).replaceAll('.', ',')}kg'
+                                            : '$qtdOrGramas'),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          if (vendaPorUnidadeEstimada) {
+                                            widget.carrinho[prodId] =
+                                                (unidadesEstimadas + 1) *
+                                                    pesoMedioGramas;
+                                          } else if (pesavel) {
+                                            widget.carrinho[prodId] = qtdOrGramas + 250;
+                                          } else {
+                                            widget.carrinho[prodId] = qtdOrGramas + 1;
+                                          }
+                                        });
+                                        _revalidarCupomSeAtivo();
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                            color: Colors.grey.shade300,
+                                          ),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Icon(Icons.add, size: 12),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          widget.carrinho.remove(prodId);
+                                          CartObservacoesService.removerCorte(prodId);
+                                        });
+                                        _revalidarCupomSeAtivo();
+                                      },
+                                      child: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 16,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ],
                         ),
+                        if (temObs) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: ehMaturacao
+                                  ? Colors.green.shade50
+                                  : Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: ehMaturacao
+                                    ? Colors.green.shade300
+                                    : Colors.red.shade200,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline,
+                                  size: 14,
+                                  color: ehMaturacao
+                                      ? Colors.green.shade800
+                                      : Colors.redAccent,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    textoObsFormatado,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: ehMaturacao
+                                          ? Colors.green.shade900
+                                          : Colors.red.shade900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     );
                   },

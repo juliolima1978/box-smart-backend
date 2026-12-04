@@ -351,6 +351,8 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     }
 
     if (nome.contains('banana')) return 150;
+    //if (nome.contains('filé de frango')) return 100;
+    if (nome.contains('frango inteiro')) return 2500;
     if (nome.contains('goiaba')) return 350;
     if (nome.contains('francês') || nome.contains('frances')) return 50;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
