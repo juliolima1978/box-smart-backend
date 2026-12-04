@@ -82,7 +82,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     final nome = nomeProduto.toLowerCase();
     if (nome.contains('goiaba')) return 0.35;
     if (nome.contains('maçã') || nome.contains('maca')) return 0.18;
-    if (nome.contains('pão francês') || nome.contains('pao frances')) return 0.05;
+    if (nome.contains('pão francês') || nome.contains('pao frances'))
+      return 0.05;
     if (nome.contains('banana')) return 0.15;
     if (nome.contains('tomate')) return 0.15;
     if (nome.contains('cebola')) return 0.15;
@@ -105,21 +106,26 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         .trim()
         .toLowerCase();
 
-    final num? unidadesRaw = (item['unidades'] ??
-        item['quantidade_unidades'] ??
-        item['qtd_unidades']) as num?;
-    final num? pesoMedioRaw = (item['peso_medio_unidade'] ??
-        item['peso_unitario'] ??
-        item['peso_unidade']) as num?;
+    final num? unidadesRaw =
+        (item['unidades'] ??
+                item['quantidade_unidades'] ??
+                item['qtd_unidades'])
+            as num?;
+    final num? pesoMedioRaw =
+        (item['peso_medio_unidade'] ??
+                item['peso_unitario'] ??
+                item['peso_unidade'])
+            as num?;
 
     final double? pesoMedioEfetivo = pesoMedioRaw != null && pesoMedioRaw > 0
         ? pesoMedioRaw.toDouble()
         : _estimarPesoMedioPorNome((item['nome'] ?? '').toString());
 
     final num? pesoEstimadoRaw =
-    (item['peso_estimado'] ?? item['peso_total']) as num?;
+        (item['peso_estimado'] ?? item['peso_total']) as num?;
 
-    final bool ehPesavel = unidade == 'kg' ||
+    final bool ehPesavel =
+        unidade == 'kg' ||
         unidade == 'g' ||
         unidade == 'gr' ||
         item['pesavel'] == true ||
@@ -131,10 +137,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
       final int un = unidadesRaw.toInt();
       final double pesoKg = pesoEstimadoRaw?.toDouble() ?? quantidade;
       final String pesoStr = _formatarNumeroLimpo(pesoKg);
-      return {
-        'textoPrincipal': '$un un (~$pesoStr kg)',
-        'ehPesavel': true,
-      };
+      return {'textoPrincipal': '$un un (~$pesoStr kg)', 'ehPesavel': true};
     }
 
     // Caso 2: Produto pesável onde quantidade representa o peso total e existe peso médio
@@ -153,18 +156,12 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     if (ehPesavel) {
       final String sufixo = (unidade == 'g' || unidade == 'gr') ? 'g' : 'kg';
       final String pesoStr = _formatarNumeroLimpo(quantidade);
-      return {
-        'textoPrincipal': '$pesoStr $sufixo',
-        'ehPesavel': true,
-      };
+      return {'textoPrincipal': '$pesoStr $sufixo', 'ehPesavel': true};
     }
 
     // Caso 4: Produto unitário comum
     final String qtdStr = _formatarNumeroLimpo(quantidade);
-    return {
-      'textoPrincipal': '$qtdStr un',
-      'ehPesavel': false,
-    };
+    return {'textoPrincipal': '$qtdStr un', 'ehPesavel': false};
   }
 
   // ==========================================
@@ -182,24 +179,29 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
       if (response.statusCode == 200) {
         final List<dynamic> todos = json.decode(response.body);
 
-        final pendentes =
-        todos.where((p) => p['status'] == 'PENDENTE').toList();
-        final emSeparacao =
-        todos.where((p) => p['status'] == 'EM_SEPARACAO').toList();
+        final pendentes = todos
+            .where((p) => p['status'] == 'PENDENTE')
+            .toList();
+        final emSeparacao = todos
+            .where((p) => p['status'] == 'EM_SEPARACAO')
+            .toList();
         final concluidos = todos
-            .where((p) => [
-          'SEPARADO',
-          'SAIU_PARA_ENTREGA',
-          'ENTREGUE',
-          'CONCLUIDO',
-          'CANCELADO'
-        ].contains(p['status']))
+            .where(
+              (p) => [
+                'SEPARADO',
+                'SAIU_PARA_ENTREGA',
+                'ENTREGUE',
+                'CONCLUIDO',
+                'CANCELADO',
+              ].contains(p['status']),
+            )
             .toList();
 
         if (silencioso && pendentes.length > _quantidadeAnteriorPendentes) {
           _tocarAlertaSonoro();
           _exibirSnackBarAlertaNovoPedido(
-              pendentes.length - _quantidadeAnteriorPendentes);
+            pendentes.length - _quantidadeAnteriorPendentes,
+          );
         }
 
         _quantidadeAnteriorPendentes = pendentes.length;
@@ -223,7 +225,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     try {
       await _audioPlayer.play(
         UrlSource(
-            'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'),
+          'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3',
+        ),
       );
     } catch (e) {
       debugPrint('Erro ao tocar som de alerta: $e');
@@ -256,11 +259,13 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
   // ==========================================
   // 💬 WHATSAPP CLIENTE
   // ==========================================
-  Future<void> _abrirWhatsAppCliente(Map<String, dynamic> pedido,
-      {String? itemFaltanteNome}) async {
+  Future<void> _abrirWhatsAppCliente(
+    Map<String, dynamic> pedido, {
+    String? itemFaltanteNome,
+  }) async {
     final cliente = pedido['cliente'] ?? {};
-    final telefone =
-    (cliente['telefone'] ?? pedido['cliente_telefone'] ?? '').toString();
+    final telefone = (cliente['telefone'] ?? pedido['cliente_telefone'] ?? '')
+        .toString();
     final nomeCliente = pedido['cliente_nome'] ?? 'Cliente';
     final int pedidoId = pedido['id'];
 
@@ -283,7 +288,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         : 'Olá, $nomeCliente! Sou ${widget.nomeSeparador}, separador do Box Smart. Estou separando seu Pedido #$pedidoId e gostaria de falar com você.';
 
     final url = Uri.parse(
-        'https://wa.me/$numFormatado?text=${Uri.encodeComponent(textoMensagem)}');
+      'https://wa.me/$numFormatado?text=${Uri.encodeComponent(textoMensagem)}',
+    );
 
     try {
       await launchUrl(url, mode: LaunchMode.externalApplication);
@@ -338,7 +344,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
               backgroundColor: const Color(0xFF059669),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           );
         }
@@ -358,14 +365,16 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
 
     return lista.where((pedido) {
       final idStr = (pedido['id'] ?? '').toString();
-      final clienteNome =
-      (pedido['cliente_nome'] ?? '').toString().toLowerCase();
-      final separadoPor =
-      (pedido['separado_por'] ?? '').toString().toLowerCase();
+      final clienteNome = (pedido['cliente_nome'] ?? '')
+          .toString()
+          .toLowerCase();
+      final separadoPor = (pedido['separado_por'] ?? '')
+          .toString()
+          .toLowerCase();
       final itens = (pedido['itens'] as List<dynamic>?) ?? [];
 
       final contemNoItem = itens.any(
-            (i) => (i['nome'] ?? '').toString().toLowerCase().contains(termo),
+        (i) => (i['nome'] ?? '').toString().toLowerCase().contains(termo),
       );
 
       return idStr.contains(termo) ||
@@ -384,9 +393,10 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         title: const Text(
           'Encerrar Sessão',
           style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 17,
-              color: Color(0xFF0F172A)),
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+            color: Color(0xFF0F172A),
+          ),
         ),
         content: const Text(
           'Deseja realmente sair do aplicativo?',
@@ -395,9 +405,13 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar',
-                style: TextStyle(
-                    color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -405,11 +419,14 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sair',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+            child: const Text(
+              'Sair',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -425,7 +442,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         MaterialPageRoute(
           builder: (context) => LoginAdminScreen(baseUrl: widget.baseUrl),
         ),
-            (route) => false,
+        (route) => false,
       );
     }
   }
@@ -453,8 +470,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                 color: const Color(0xFF2563EB).withValues(alpha: 0.25),
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: const Icon(Icons.inventory_2_rounded,
-                  color: Color(0xFF60A5FA), size: 20),
+              child: const Icon(
+                Icons.inventory_2_rounded,
+                color: Color(0xFF60A5FA),
+                size: 20,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -464,15 +484,18 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                   const Text(
                     'Fila de Separação',
                     style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2),
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     'Operador: ${widget.nomeSeparador}',
                     style: const TextStyle(
-                        fontSize: 11.5, color: Color(0xFF94A3B8)),
+                      fontSize: 11.5,
+                      color: Color(0xFF94A3B8),
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -532,16 +555,29 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                     labelColor: const Color(0xFF0F172A),
                     unselectedLabelColor: const Color(0xFF64748B),
                     labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 13),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                     unselectedLabelStyle: const TextStyle(
-                        fontWeight: FontWeight.w500, fontSize: 13),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 13,
+                    ),
                     tabs: [
-                      _buildTabItem('Pendentes', pendentesFiltrados.length,
-                          const Color(0xFFD97706)),
-                      _buildTabItem('Em Separação', emSeparacaoFiltrados.length,
-                          const Color(0xFF2563EB)),
-                      _buildTabItem('Concluídos', concluidosFiltrados.length,
-                          const Color(0xFF059669)),
+                      _buildTabItem(
+                        'Pendentes',
+                        pendentesFiltrados.length,
+                        const Color(0xFFD97706),
+                      ),
+                      _buildTabItem(
+                        'Em Separação',
+                        emSeparacaoFiltrados.length,
+                        const Color(0xFF2563EB),
+                      ),
+                      _buildTabItem(
+                        'Concluídos',
+                        concluidosFiltrados.length,
+                        const Color(0xFF059669),
+                      ),
                     ],
                   ),
                 );
@@ -551,28 +587,39 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                   child: TextField(
                     controller: _buscaController,
                     onChanged: (val) => setState(() => _termoBusca = val),
-                    style:
-                    const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF0F172A),
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Buscar #Pedido, Cliente ou Produto...',
                       hintStyle: const TextStyle(
-                          fontSize: 13, color: Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search_rounded,
-                          color: Color(0xFF64748B), size: 20),
+                        fontSize: 13,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: Color(0xFF64748B),
+                        size: 20,
+                      ),
                       suffixIcon: _termoBusca.isNotEmpty
                           ? IconButton(
-                        icon: const Icon(Icons.close_rounded,
-                            size: 18, color: Color(0xFF64748B)),
-                        onPressed: () {
-                          _buscaController.clear();
-                          setState(() => _termoBusca = '');
-                        },
-                      )
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: Color(0xFF64748B),
+                              ),
+                              onPressed: () {
+                                _buscaController.clear();
+                                setState(() => _termoBusca = '');
+                              },
+                            )
                           : null,
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
-                      contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -580,7 +627,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: const BorderSide(
-                            color: Color(0xFF2563EB), width: 1.5),
+                          color: Color(0xFF2563EB),
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -612,26 +661,34 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
           Expanded(
             child: _carregando
                 ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2563EB)),
-            )
+                    child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+                  )
                 : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildListaPedidos(pendentesFiltrados,
-                        podeIniciar: true, podeFinalizar: false),
-                    _buildListaPedidos(emSeparacaoFiltrados,
-                        podeIniciar: false, podeFinalizar: true),
-                    _buildListaPedidos(concluidosFiltrados,
-                        podeIniciar: false,
-                        podeFinalizar: false,
-                        ehConcluido: true),
-                  ],
-                ),
-              ),
-            ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1100),
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildListaPedidos(
+                            pendentesFiltrados,
+                            podeIniciar: true,
+                            podeFinalizar: false,
+                          ),
+                          _buildListaPedidos(
+                            emSeparacaoFiltrados,
+                            podeIniciar: false,
+                            podeFinalizar: true,
+                          ),
+                          _buildListaPedidos(
+                            concluidosFiltrados,
+                            podeIniciar: false,
+                            podeFinalizar: false,
+                            ehConcluido: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -671,11 +728,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
   // CONSTRUTOR DA LISTA DE CARDS
   // ==========================================
   Widget _buildListaPedidos(
-      List<dynamic> lista, {
-        required bool podeIniciar,
-        required bool podeFinalizar,
-        bool ehConcluido = false,
-      }) {
+    List<dynamic> lista, {
+    required bool podeIniciar,
+    required bool podeFinalizar,
+    bool ehConcluido = false,
+  }) {
     if (lista.isEmpty) {
       return Center(
         child: Padding(
@@ -689,8 +746,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.inventory_2_outlined,
-                    size: 42, color: Color(0xFF94A3B8)),
+                child: const Icon(
+                  Icons.inventory_2_outlined,
+                  size: 42,
+                  color: Color(0xFF94A3B8),
+                ),
               ),
               const SizedBox(height: 14),
               Text(
@@ -699,9 +759,10 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                     : 'Nenhum pedido nesta etapa no momento.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500),
+                  color: Color(0xFF64748B),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -725,13 +786,17 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         _checklistItens.putIfAbsent(pedidoId, () => {});
         _itensFaltantes.putIfAbsent(pedidoId, () => {});
 
-        final int itensConcluidos =
-            _checklistItens[pedidoId]!.values.where((v) => v == true).length;
-        final int itensFaltantesQtd =
-            _itensFaltantes[pedidoId]!.values.where((v) => v == true).length;
+        final int itensConcluidos = _checklistItens[pedidoId]!.values
+            .where((v) => v == true)
+            .length;
+        final int itensFaltantesQtd = _itensFaltantes[pedidoId]!.values
+            .where((v) => v == true)
+            .length;
         final double progressoChecklist = itens.isNotEmpty
-            ? ((itensConcluidos + itensFaltantesQtd) / itens.length)
-            .clamp(0.0, 1.0)
+            ? ((itensConcluidos + itensFaltantesQtd) / itens.length).clamp(
+                0.0,
+                1.0,
+              )
             : 0.0;
 
         final Map<String, List<dynamic>> itensPorCategoria = {};
@@ -741,22 +806,24 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
           itensPorCategoria.putIfAbsent(cat, () => []).add(item);
         }
 
-        final String formaPagamento =
-        (pedido['forma_pagamento'] ?? '').toString();
+        final String formaPagamento = (pedido['forma_pagamento'] ?? '')
+            .toString();
         final double trocoPara =
             (pedido['troco_para'] as num?)?.toDouble() ?? 0.0;
-        final bool ehDinheiro =
-        formaPagamento.toLowerCase().contains('dinheiro');
-        final double valorTrocoDevolver =
-        trocoPara > total ? (trocoPara - total) : 0.0;
+        final bool ehDinheiro = formaPagamento.toLowerCase().contains(
+          'dinheiro',
+        );
+        final double valorTrocoDevolver = trocoPara > total
+            ? (trocoPara - total)
+            : 0.0;
         final bool temTrocoParaDinheiro = ehDinheiro && trocoPara > 0;
 
         final Color corStatus = ehConcluido
             ? const Color(0xFF059669)
             : podeFinalizar
             ? (itensFaltantesQtd > 0
-            ? const Color(0xFFEA580C)
-            : const Color(0xFF2563EB))
+                  ? const Color(0xFFEA580C)
+                  : const Color(0xFF2563EB))
             : const Color(0xFFD97706);
 
         return Container(
@@ -782,8 +849,10 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
             child: ExpansionTile(
               key: ValueKey('pedido_$pedidoId'),
               initiallyExpanded: podeFinalizar,
-              tilePadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 6,
+              ),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -795,7 +864,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFF0F172A),
                             borderRadius: BorderRadius.circular(6),
@@ -811,7 +882,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: corStatus.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
@@ -827,7 +900,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(6),
@@ -844,12 +919,15 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                         if (itensFaltantesQtd > 0)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFEF2F2),
                               borderRadius: BorderRadius.circular(6),
-                              border:
-                              Border.all(color: const Color(0xFFFECACA)),
+                              border: Border.all(
+                                color: const Color(0xFFFECACA),
+                              ),
                             ),
                             child: Text(
                               '$itensFaltantesQtd em falta',
@@ -880,8 +958,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.person_outline_rounded,
-                            size: 15, color: Color(0xFF64748B)),
+                        const Icon(
+                          Icons.person_outline_rounded,
+                          size: 15,
+                          color: Color(0xFF64748B),
+                        ),
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
@@ -899,18 +980,24 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFECFDF5),
                               borderRadius: BorderRadius.circular(8),
-                              border:
-                              Border.all(color: const Color(0xFFA7F3D0)),
+                              border: Border.all(
+                                color: const Color(0xFFA7F3D0),
+                              ),
                             ),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.chat_rounded,
-                                    color: Color(0xFF059669), size: 13),
+                                Icon(
+                                  Icons.chat_rounded,
+                                  color: Color(0xFF059669),
+                                  size: 13,
+                                ),
                                 SizedBox(width: 5),
                                 Text(
                                   'WhatsApp',
@@ -929,8 +1016,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined,
-                            size: 15, color: Color(0xFF64748B)),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 15,
+                          color: Color(0xFF64748B),
+                        ),
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
@@ -938,7 +1028,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 12, color: Color(0xFF475569)),
+                              fontSize: 12,
+                              color: Color(0xFF475569),
+                            ),
                           ),
                         ),
                       ],
@@ -948,8 +1040,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.badge_outlined,
-                              size: 15, color: Color(0xFF2563EB)),
+                          const Icon(
+                            Icons.badge_outlined,
+                            size: 15,
+                            color: Color(0xFF2563EB),
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             'Separador: $separadoPor',
@@ -1046,8 +1141,11 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.payments_rounded,
-                                  color: Color(0xFFD97706), size: 22),
+                              const Icon(
+                                Icons.payments_rounded,
+                                color: Color(0xFFD97706),
+                                size: 22,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -1072,8 +1170,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Padding(
-                              padding:
-                              const EdgeInsets.only(top: 6, bottom: 8),
+                              padding: const EdgeInsets.only(top: 6, bottom: 8),
                               child: Row(
                                 children: [
                                   Container(
@@ -1099,35 +1196,34 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                             ),
                             ...itensCategoria.map((item) {
                               final Map<String, dynamic> itemMap =
-                              Map<String, dynamic>.from(item as Map);
+                                  Map<String, dynamic>.from(item as Map);
                               final int itemId = itemMap['id'] ?? 0;
                               final String nomeItem =
                                   itemMap['nome'] ?? 'Produto';
 
                               // ⚖️ Descrição inteligente de peso/quantidade
-                              final infoQtd =
-                              _descreverQuantidadeItem(itemMap);
+                              final infoQtd = _descreverQuantidadeItem(itemMap);
                               final String textoQuantidade =
-                              infoQtd['textoPrincipal'];
+                                  infoQtd['textoPrincipal'];
                               final bool ehPesavel =
                                   infoQtd['ehPesavel'] == true;
 
                               // 🥩 Corte do Açougue
                               final String observacaoCorte =
-                              (itemMap['observacao_corte'] ??
-                                  itemMap['observacao'] ??
-                                  itemMap['corte'] ??
-                                  '')
-                                  .toString()
-                                  .trim();
+                                  (itemMap['observacao_corte'] ??
+                                          itemMap['observacao'] ??
+                                          itemMap['corte'] ??
+                                          '')
+                                      .toString()
+                                      .trim();
 
                               final double precoUnit =
                                   (itemMap['preco_unitario'] as num?)
                                       ?.toDouble() ??
-                                      0.0;
+                                  0.0;
                               final double quantidade =
                                   (itemMap['quantidade'] as num?)?.toDouble() ??
-                                      1.0;
+                                  1.0;
                               final double subtotalItem =
                                   precoUnit * quantidade;
 
@@ -1157,7 +1253,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                   padding: const EdgeInsets.all(10.0),
                                   child: Row(
                                     crossAxisAlignment:
-                                    CrossAxisAlignment.center,
+                                        CrossAxisAlignment.center,
                                     children: [
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
@@ -1165,36 +1261,38 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                           width: 76,
                                           height: 76,
                                           color: const Color(0xFFF1F5F9),
-                                          child: itemMap['imagem_url'] !=
-                                              null &&
-                                              itemMap['imagem_url']
-                                                  .toString()
-                                                  .startsWith('http')
+                                          child:
+                                              itemMap['imagem_url'] != null &&
+                                                  itemMap['imagem_url']
+                                                      .toString()
+                                                      .startsWith('http')
                                               ? Image.network(
-                                            itemMap['imagem_url'],
-                                            fit: BoxFit.cover,
-                                            width: 76,
-                                            height: 76,
-                                            errorBuilder: (_, __, ___) =>
-                                            const Icon(
-                                              Icons
-                                                  .image_not_supported_outlined,
-                                              size: 28,
-                                              color: Color(0xFF94A3B8),
-                                            ),
-                                          )
+                                                  itemMap['imagem_url'],
+                                                  fit: BoxFit.cover,
+                                                  width: 76,
+                                                  height: 76,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Icon(
+                                                        Icons
+                                                            .image_not_supported_outlined,
+                                                        size: 28,
+                                                        color: Color(
+                                                          0xFF94A3B8,
+                                                        ),
+                                                      ),
+                                                )
                                               : const Icon(
-                                            Icons.inventory_2_outlined,
-                                            size: 28,
-                                            color: Color(0xFF94A3B8),
-                                          ),
+                                                  Icons.inventory_2_outlined,
+                                                  size: 28,
+                                                  color: Color(0xFF94A3B8),
+                                                ),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               nomeItem,
@@ -1204,9 +1302,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                                 color: emFalta
                                                     ? const Color(0xFF991B1B)
                                                     : const Color(0xFF0F172A),
-                                                decoration: (marcado &&
-                                                    !ehConcluido) ||
-                                                    emFalta
+                                                decoration:
+                                                    (marcado && !ehConcluido) ||
+                                                        emFalta
                                                     ? TextDecoration.lineThrough
                                                     : null,
                                               ),
@@ -1218,47 +1316,55 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                               spacing: 8,
                                               runSpacing: 4,
                                               crossAxisAlignment:
-                                              WrapCrossAlignment.center,
+                                                  WrapCrossAlignment.center,
                                               children: [
                                                 // SELO DE QUANTIDADE / PESO
                                                 Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 3),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3,
+                                                      ),
                                                   decoration: BoxDecoration(
                                                     color: ehPesavel
                                                         ? const Color(
-                                                        0xFFFFF7ED)
+                                                            0xFFFFF7ED,
+                                                          )
                                                         : const Color(
-                                                        0xFFEFF6FF),
+                                                            0xFFEFF6FF,
+                                                          ),
                                                     borderRadius:
-                                                    BorderRadius.circular(
-                                                        6),
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
                                                     border: Border.all(
                                                       color: ehPesavel
                                                           ? const Color(
-                                                          0xFFFED7AA)
+                                                              0xFFFED7AA,
+                                                            )
                                                           : const Color(
-                                                          0xFFBFDBFE),
+                                                              0xFFBFDBFE,
+                                                            ),
                                                     ),
                                                   ),
                                                   child: Row(
                                                     mainAxisSize:
-                                                    MainAxisSize.min,
+                                                        MainAxisSize.min,
                                                     children: [
                                                       Icon(
                                                         ehPesavel
                                                             ? Icons
-                                                            .scale_rounded
+                                                                  .scale_rounded
                                                             : Icons
-                                                            .shopping_bag_outlined,
+                                                                  .shopping_bag_outlined,
                                                         size: 13,
                                                         color: ehPesavel
                                                             ? const Color(
-                                                            0xFFC2410C)
+                                                                0xFFC2410C,
+                                                              )
                                                             : const Color(
-                                                            0xFF1D4ED8),
+                                                                0xFF1D4ED8,
+                                                              ),
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
@@ -1266,12 +1372,14 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                                         style: TextStyle(
                                                           fontSize: 12,
                                                           fontWeight:
-                                                          FontWeight.w800,
+                                                              FontWeight.w800,
                                                           color: ehPesavel
                                                               ? const Color(
-                                                              0xFF9A3412)
+                                                                  0xFF9A3412,
+                                                                )
                                                               : const Color(
-                                                              0xFF1E40AF),
+                                                                  0xFF1E40AF,
+                                                                ),
                                                         ),
                                                       ),
                                                     ],
@@ -1288,49 +1396,98 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                               ],
                                             ),
 
-                                            // 🥩 SELO DE CORTE DO AÇOUGUE
-                                            if (observacaoCorte
-                                                .isNotEmpty) ...[
+                                            // 🥩 / 🍌 SELO DE CORTE OU MATURAÇÃO
+                                            if (observacaoCorte.isNotEmpty) ...[
                                               const SizedBox(height: 6),
-                                              Container(
-                                                padding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 9,
-                                                    vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                  const Color(0xFFFEF2F2),
-                                                  borderRadius:
-                                                  BorderRadius.circular(6),
-                                                  border: Border.all(
-                                                      color: const Color(
-                                                          0xFFFCA5A5)),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                  MainAxisSize.min,
-                                                  children: [
-                                                    const Icon(
-                                                        Icons
-                                                            .content_cut_rounded,
-                                                        size: 13,
-                                                        color:
-                                                        Color(0xFFDC2626)),
-                                                    const SizedBox(width: 5),
-                                                    Flexible(
-                                                      child: Text(
-                                                        'CORTE: ${observacaoCorte.toUpperCase()}',
-                                                        style: const TextStyle(
-                                                          fontSize: 11.5,
-                                                          fontWeight:
-                                                          FontWeight.w800,
-                                                          color:
-                                                          Color(0xFF991B1B),
+                                              Builder(
+                                                builder: (context) {
+                                                  final obsUpper =
+                                                      observacaoCorte
+                                                          .toUpperCase();
+                                                  final bool ehMaturacao =
+                                                      obsUpper.startsWith(
+                                                        'MATURAÇÃO:',
+                                                      );
+                                                  final String textoBadge =
+                                                      (ehMaturacao ||
+                                                          obsUpper.startsWith(
+                                                            'CORTE:',
+                                                          ))
+                                                      ? obsUpper
+                                                      : 'CORTE: $obsUpper';
+
+                                                  return Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 9,
+                                                          vertical: 4,
                                                         ),
+                                                    decoration: BoxDecoration(
+                                                      color: ehMaturacao
+                                                          ? const Color(
+                                                              0xFFF0FDF4,
+                                                            )
+                                                          : const Color(
+                                                              0xFFFEF2F2,
+                                                            ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            6,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: ehMaturacao
+                                                            ? const Color(
+                                                                0xFF86EFAC,
+                                                              )
+                                                            : const Color(
+                                                                0xFFFCA5A5,
+                                                              ),
                                                       ),
                                                     ),
-                                                  ],
-                                                ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          ehMaturacao
+                                                              ? Icons
+                                                                    .check_circle_outline_rounded
+                                                              : Icons
+                                                                    .content_cut_rounded,
+                                                          size: 13,
+                                                          color: ehMaturacao
+                                                              ? const Color(
+                                                                  0xFF15803D,
+                                                                )
+                                                              : const Color(
+                                                                  0xFFDC2626,
+                                                                ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 5,
+                                                        ),
+                                                        Flexible(
+                                                          child: Text(
+                                                            textoBadge,
+                                                            style: TextStyle(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              color: ehMaturacao
+                                                                  ? const Color(
+                                                                      0xFF14532D,
+                                                                    )
+                                                                  : const Color(
+                                                                      0xFF991B1B,
+                                                                    ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                },
                                               ),
                                             ],
                                           ],
@@ -1342,14 +1499,14 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                           children: [
                                             Tooltip(
                                               message:
-                                              'Marcar item em falta e avisar cliente',
+                                                  'Marcar item em falta e avisar cliente',
                                               child: IconButton(
                                                 icon: Icon(
                                                   emFalta
                                                       ? Icons
-                                                      .report_problem_rounded
+                                                            .report_problem_rounded
                                                       : Icons
-                                                      .report_problem_outlined,
+                                                            .report_problem_outlined,
                                                   color: emFalta
                                                       ? const Color(0xFFDC2626)
                                                       : const Color(0xFF94A3B8),
@@ -1358,23 +1515,21 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                                 onPressed: () {
                                                   setState(() {
                                                     final novoEstadoFalta =
-                                                    !emFalta;
-                                                    _itensFaltantes[pedidoId]![
-                                                    itemId] =
+                                                        !emFalta;
+                                                    _itensFaltantes[pedidoId]![itemId] =
                                                         novoEstadoFalta;
                                                     if (novoEstadoFalta) {
-                                                      _checklistItens[
-                                                      pedidoId]![
-                                                      itemId] = false;
+                                                      _checklistItens[pedidoId]![itemId] =
+                                                          false;
                                                     }
                                                   });
-                                                  if (_itensFaltantes[
-                                                  pedidoId]![itemId] ==
+                                                  if (_itensFaltantes[pedidoId]![itemId] ==
                                                       true) {
                                                     _abrirWhatsAppCliente(
-                                                        pedido,
-                                                        itemFaltanteNome:
-                                                        nomeItem);
+                                                      pedido,
+                                                      itemFaltanteNome:
+                                                          nomeItem,
+                                                    );
                                                   }
                                                 },
                                               ),
@@ -1383,21 +1538,20 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                               scale: 1.15,
                                               child: Checkbox(
                                                 value: marcado,
-                                                activeColor:
-                                                const Color(0xFF059669),
+                                                activeColor: const Color(
+                                                  0xFF059669,
+                                                ),
                                                 shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                    BorderRadius.circular(
-                                                        5)),
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
+                                                ),
                                                 onChanged: !emFalta
                                                     ? (bool? val) {
-                                                  setState(() {
-                                                    _checklistItens[
-                                                    pedidoId]![
-                                                    itemId] = val ??
-                                                        false;
-                                                  });
-                                                }
+                                                        setState(() {
+                                                          _checklistItens[pedidoId]![itemId] =
+                                                              val ?? false;
+                                                        });
+                                                      }
                                                     : null,
                                               ),
                                             ),
@@ -1425,16 +1579,23 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                            onPressed: () =>
-                                _atualizarStatusPedido(pedidoId, 'EM_SEPARACAO'),
-                            icon:
-                            const Icon(Icons.play_arrow_rounded, size: 20),
+                            onPressed: () => _atualizarStatusPedido(
+                              pedidoId,
+                              'EM_SEPARACAO',
+                            ),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 20,
+                            ),
                             label: const Text(
                               'INICIAR SEPARAÇÃO',
                               style: TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 13),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ),
@@ -1449,16 +1610,21 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                             onPressed: () =>
                                 _atualizarStatusPedido(pedidoId, 'SEPARADO'),
-                            icon: const Icon(Icons.check_circle_outline_rounded,
-                                size: 20),
+                            icon: const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 20,
+                            ),
                             label: const Text(
                               'FINALIZAR SEPARAÇÃO',
                               style: TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 13),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ),
