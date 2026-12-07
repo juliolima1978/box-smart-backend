@@ -77,7 +77,7 @@ class SecaoPromocional(Base):
     categoria_id = Column(Integer, nullable=True)
     acao_tipo = Column(String, nullable=True)
     acao_valor = Column(String, nullable=True)
-    
+    canal = Column(String(20), default="ambos")  # 'ambos', 'site' ou 'app'
     subtitulo = Column(String(255), nullable=True)
     badge_texto = Column(String(60), nullable=True)          # Ex: "BLACK FRIDAY"
     cor_fundo = Column(String(20), nullable=True)            # Ex: "#0F172A"
@@ -89,6 +89,7 @@ class SecaoPromocional(Base):
 
     # 🌟 Relacionamento com produtos selecionados manualmente
     produtos = relationship("Produto", secondary=secao_produto, back_populates="secoes")
+   
 
     @property
     def produto_ids(self):
@@ -191,6 +192,7 @@ class Banner(Base):
     ordem = Column(Integer, default=0)
     acao_tipo = Column(String(50), nullable=True)
     acao_valor = Column(String(255), nullable=True)
+    canal = Column(String(20), default="ambos")  # 'ambos', 'site' ou 'app'
 
 
 class Pedido(Base):

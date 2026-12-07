@@ -86,7 +86,11 @@ load_dotenv()
 models.Base.metadata.create_all(bind=engine)
 
 def _atualizar_colunas_secoes():
-    colunas = [
+    colunas_secoes = [
+        ("banner_url", "TEXT"),
+        ("acao_tipo", "VARCHAR(50)"),
+        ("acao_valor", "VARCHAR(255)"),
+        ("canal", "VARCHAR(20) DEFAULT 'ambos'"),
         ("subtitulo", "VARCHAR(255)"),
         ("badge_texto", "VARCHAR(60)"),
         ("cor_fundo", "VARCHAR(20)"),
@@ -96,14 +100,29 @@ def _atualizar_colunas_secoes():
         ("banner_topo_url", "TEXT"),
         ("data_fim", "TIMESTAMP"),
     ]
+    colunas_banners = [
+        ("tipo", "VARCHAR(30) DEFAULT 'principal'"),
+        ("ordem", "INTEGER DEFAULT 0"),
+        ("acao_tipo", "VARCHAR(50)"),
+        ("acao_valor", "VARCHAR(255)"),
+        ("canal", "VARCHAR(20) DEFAULT 'ambos'"),
+    ]
     with engine.begin() as conn:
-        for col, tipo in colunas:
+        for col, tipo in colunas_secoes:
             try:
                 conn.execute(
                     text(f"ALTER TABLE secoes_promocionais ADD COLUMN IF NOT EXISTS {col} {tipo}")
                 )
             except Exception as e:
-                print(f"Aviso ao criar coluna {col}: {e}")
+                print(f"Aviso ao criar coluna {col} em secoes_promocionais: {e}")
+
+        for col, tipo in colunas_banners:
+            try:
+                conn.execute(
+                    text(f"ALTER TABLE banners ADD COLUMN IF NOT EXISTS {col} {tipo}")
+                )
+            except Exception as e:
+                print(f"Aviso ao criar coluna {col} em banners: {e}")
 
 _atualizar_colunas_secoes()
 
@@ -932,11 +951,11 @@ class SecaoPromocionalBase(BaseModel):
     tipo: str
     ordem: int = 0
     ativa: bool = True
+    canal: Optional[str] = "ambos"
     banner_url: Optional[str] = None
     categoria_id: Optional[int] = None
-    acao_tipo: Optional[str] = None   
+    acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
-    # Campos da Campanha Temática
     subtitulo: Optional[str] = None
     badge_texto: Optional[str] = None
     cor_fundo: Optional[str] = None
@@ -946,17 +965,18 @@ class SecaoPromocionalBase(BaseModel):
     banner_topo_url: Optional[str] = None
     data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = []
-    
+
+
 class SecaoPromocionalUpdate(BaseModel):
     titulo: Optional[str] = None
     tipo: Optional[str] = None
     ordem: Optional[int] = None
     ativa: Optional[bool] = None
+    canal: Optional[str] = None
     banner_url: Optional[str] = None
     categoria_id: Optional[int] = None
-    acao_tipo: Optional[str] = None   
+    acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
-    # Campos da Campanha Temática
     subtitulo: Optional[str] = None
     badge_texto: Optional[str] = None
     cor_fundo: Optional[str] = None
@@ -1493,7 +1513,7 @@ def deletar_subcategoria(subcategoria_id: int, db: Session = Depends(get_db)):
 def listar_secoes_admin(db: Session = Depends(get_db)):
     secoes = (
         db.query(models.SecaoPromocional)
-        .order_by(models.SecaoPromocional.ordem.asc())
+        .order_by(models.SecaoPromocional.ordem.asc(), models.SecaoPromocional.id.asc())
         .all()
     )
     resultado = []
@@ -1513,6 +1533,7 @@ def listar_secoes_admin(db: Session = Depends(get_db)):
             "tipo": s.tipo,
             "ordem": getattr(s, 'ordem', 0),
             "ativa": getattr(s, 'ativa', True),
+            "canal": getattr(s, 'canal', 'ambos') or 'ambos',
             "banner_url": getattr(s, 'banner_url', None),
             "categoria_id": getattr(s, 'categoria_id', None),
             "acao_tipo": getattr(s, 'acao_tipo', None),
@@ -1536,6 +1557,7 @@ def listar_secoes_admin(db: Session = Depends(get_db)):
         })
     return resultado
 
+
 @app.post("/admin/secoes/", status_code=201)
 @app.post("/admin/secoes", status_code=201)
 def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
@@ -1545,6 +1567,7 @@ def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
             tipo=dados.tipo,
             ordem=dados.ordem,
             ativa=dados.ativa,
+            canal=dados.canal or "ambos",
             banner_url=dados.banner_url,
             categoria_id=dados.categoria_id,
             acao_tipo=dados.acao_tipo,
@@ -1575,6 +1598,7 @@ def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
         db.rollback()
         raise HTTPException(status_code=400, detail=f"Erro ao criar seção: {str(e)}")
 
+
 @app.put("/admin/secoes/{secao_id}")
 @app.put("/admin/secoes/{secao_id}/")
 def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = Depends(get_db)):
@@ -1587,17 +1611,16 @@ def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = 
         raise HTTPException(status_code=404, detail="Seção não encontrada.")
 
     campos = [
-        "titulo", "tipo", "ordem", "ativa", "banner_url", "categoria_id",
+        "titulo", "tipo", "ordem", "ativa", "canal", "banner_url", "categoria_id",
         "acao_tipo", "acao_valor", "subtitulo", "badge_texto", "cor_fundo",
         "cor_fundo_secundaria", "cor_destaque", "cor_texto",
         "banner_topo_url", "data_fim"
     ]
     for campo in campos:
-        valor = getattr(dados, campo, None)
-        if valor is not None:
-            setattr(secao, campo, valor)
+        if campo in dados.model_fields_set:
+            setattr(secao, campo, getattr(dados, campo))
 
-    if dados.produto_ids is not None:
+    if "produto_ids" in dados.model_fields_set and dados.produto_ids is not None:
         produtos_encontrados = (
             db.query(models.Produto)
             .filter(models.Produto.id.in_(dados.produto_ids))
@@ -1608,21 +1631,6 @@ def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = 
     db.commit()
     db.refresh(secao)
     return {"mensagem": "Seção atualizada com sucesso!"}
-
-@app.delete("/admin/secoes/{secao_id}", status_code=204)
-@app.delete("/admin/secoes/{secao_id}/", status_code=204)
-def deletar_secao(secao_id: int, db: Session = Depends(get_db)):
-    secao = (
-        db.query(models.SecaoPromocional)
-        .filter(models.SecaoPromocional.id == secao_id)
-        .first()
-    )
-    if not secao:
-        raise HTTPException(status_code=404, detail="Seção não encontrada no banco de dados.")
-    
-    db.delete(secao)
-    db.commit()
-    return {"mensagem": "Seção excluída com sucesso!"}
 
 
 # ==========================================
@@ -1722,11 +1730,23 @@ def criar_produto_api(novo_produto: ProdutoCreateUpdate, db: Session = Depends(g
     db.refresh(produto_db)
     return produto_db
 # ==========================================
-# 📂 API HOME DINÂMICA DO APP
+# 📂 API HOME DINÂMICA DO APP E DO SITE
 # ==========================================
 @app.get("/api/home")
-def obter_home(db: Session = Depends(get_db)):
-    banners_db = db.query(models.Banner).filter(models.Banner.ativo == True).all()
+def obter_home(canal: str = "app", db: Session = Depends(get_db)):
+    canal_alvo = (canal or "app").strip().lower()
+    canais_permitidos = {"ambos", canal_alvo, "", None}
+
+    def visivel_no_canal(registro) -> bool:
+        if canal_alvo == "todos":
+            return True
+        valor_canal = (getattr(registro, "canal", None) or "ambos").strip().lower()
+        return valor_canal in canais_permitidos
+
+    banners_db = [
+        b for b in db.query(models.Banner).filter(models.Banner.ativo == True).all()
+        if visivel_no_canal(b)
+    ]
     
     banners_principais = []
     banners_secundarios = []
@@ -1740,7 +1760,8 @@ def obter_home(db: Session = Depends(get_db)):
             "tipo": tipo_b,
             "ordem": getattr(b, 'ordem', 0),
             "acao_tipo": getattr(b, 'acao_tipo', None),
-            "acao_valor": getattr(b, 'acao_valor', None)
+            "acao_valor": getattr(b, 'acao_valor', None),
+            "canal": getattr(b, 'canal', 'ambos') or 'ambos',
         }
         if tipo_b in ['secundario', 'banner_secundario']:
             banners_secundarios.append(obj_banner)
@@ -1750,12 +1771,15 @@ def obter_home(db: Session = Depends(get_db)):
     banners_principais.sort(key=lambda x: x["ordem"])
     banners_secundarios.sort(key=lambda x: x["ordem"])
 
-    secoes = (
-        db.query(models.SecaoPromocional)
-        .filter(models.SecaoPromocional.ativa == True)
-        .order_by(models.SecaoPromocional.ordem.asc())
-        .all()
-    )
+    secoes = [
+        s for s in (
+            db.query(models.SecaoPromocional)
+            .filter(models.SecaoPromocional.ativa == True)
+            .order_by(models.SecaoPromocional.ordem.asc())
+            .all()
+        )
+        if visivel_no_canal(s)
+    ]
 
     resultado = []
 
@@ -1784,10 +1808,12 @@ def obter_home(db: Session = Depends(get_db)):
         return {
             "id": p.id,
             "nome": p.nome,
+            "descricao": getattr(p, 'descricao', ''),
             "preco": float(p.preco),
             "preco_clube": float(p.preco_clube) if getattr(p, 'preco_clube', None) else None,
             "imagem_url": getattr(p, 'imagem_url', None),
             "unidade": getattr(p, 'unidade', 'un') or 'un',
+            "categoria_id": getattr(p, 'categoria_id', None),
             "estoque": getattr(p, 'estoque', 50),
             "destaque": getattr(p, 'destaque', False),
             "mais_vendido": getattr(p, 'mais_vendido', False),
@@ -1802,6 +1828,7 @@ def obter_home(db: Session = Depends(get_db)):
                 "titulo": s.titulo or "Navegue por Departamentos",
                 "tipo": "departamentos",
                 "ordem": getattr(s, 'ordem', 0),
+                "canal": getattr(s, 'canal', 'ambos') or 'ambos',
                 "produtos": []
             })
             continue
@@ -1812,7 +1839,31 @@ def obter_home(db: Session = Depends(get_db)):
                 "titulo": s.titulo,
                 "tipo": "banner_principal",
                 "ordem": getattr(s, 'ordem', 0),
+                "canal": getattr(s, 'canal', 'ambos') or 'ambos',
                 "itens": banners_principais,
+                "produtos": []
+            })
+        if tipo_lower == 'banner_com_titulo':
+            banner_url = getattr(s, 'banner_url', None)
+            resultado.append({
+                "id": s.id,
+                "titulo": s.titulo,
+                "tipo": "banner_com_titulo",
+                "ordem": getattr(s, 'ordem', 0),
+                "canal": getattr(s, 'canal', 'ambos') or 'ambos',
+                "banner_url": banner_url,
+                "acao_tipo": getattr(s, 'acao_tipo', None),
+                "acao_valor": getattr(s, 'acao_valor', None),
+                "itens": [
+                    {
+                        "id": s.id,
+                        "titulo": s.titulo,
+                        "imagem_url": banner_url,
+                        "tipo": "banner_com_titulo",
+                        "acao_tipo": getattr(s, 'acao_tipo', None),
+                        "acao_valor": getattr(s, 'acao_valor', None),
+                    }
+                ] if banner_url else [],
                 "produtos": []
             })
             continue
@@ -1872,6 +1923,7 @@ def obter_home(db: Session = Depends(get_db)):
             "badge_texto": getattr(s, 'badge_texto', None),
             "tipo": s.tipo,
             "ordem": getattr(s, 'ordem', 0),
+            "canal": getattr(s, 'canal', 'ambos') or 'ambos',
             "cor_fundo": getattr(s, 'cor_fundo', None),
             "cor_fundo_secundaria": getattr(s, 'cor_fundo_secundaria', None),
             "cor_destaque": getattr(s, 'cor_destaque', None),
@@ -1888,6 +1940,7 @@ def obter_home(db: Session = Depends(get_db)):
             "titulo": b_sec.get("titulo", "Destaque Promocional"),
             "tipo": "banner_secundario",
             "ordem": posicao_ordem,
+            "canal": b_sec.get("canal", "ambos"),
             "itens": [b_sec],
             "produtos": []
         })
@@ -2669,29 +2722,63 @@ def login_cliente(dados_login: schemas.LoginRequest, db: Session = Depends(get_d
 # ==========================================
 # 📂 ROTAS DE BANNERS (ADMIN)
 # ==========================================
-@app.post("/admin/banners/", response_model=schemas.BannerResponse, status_code=201)
-@app.post("/admin/banners", response_model=schemas.BannerResponse, status_code=201)
-def criar_banner_admin(banner: schemas.BannerCreate, db: Session = Depends(get_db)):
-    return crud.criar_banner(db=db, banner=banner)
+class BannerPayload(BaseModel):
+    titulo: str
+    imagem_url: str
+    tipo: str = "principal"
+    canal: str = "ambos"
+    ordem: int = 0
+    ativo: bool = True
+    acao_tipo: Optional[str] = None
+    acao_valor: Optional[str] = None
 
-@app.get("/banners/", response_model=List[schemas.BannerResponse])
-@app.get("/banners", response_model=List[schemas.BannerResponse])
+
+def _serializar_banner(b: models.Banner) -> dict:
+    data_criacao = getattr(b, 'data_criacao', None)
+    return {
+        "id": b.id,
+        "titulo": b.titulo,
+        "imagem_url": b.imagem_url,
+        "ativo": getattr(b, 'ativo', True),
+        "data_criacao": data_criacao.isoformat() if hasattr(data_criacao, 'isoformat') else data_criacao,
+        "tipo": getattr(b, 'tipo', 'principal') or 'principal',
+        "canal": getattr(b, 'canal', 'ambos') or 'ambos',
+        "ordem": getattr(b, 'ordem', 0),
+        "acao_tipo": getattr(b, 'acao_tipo', None),
+        "acao_valor": getattr(b, 'acao_valor', None),
+    }
+
+
+@app.post("/admin/banners/", status_code=201)
+@app.post("/admin/banners", status_code=201)
+def criar_banner_admin(banner: BannerPayload, db: Session = Depends(get_db)):
+    novo_banner = models.Banner(
+        titulo=banner.titulo,
+        imagem_url=banner.imagem_url,
+        tipo=banner.tipo,
+        canal=banner.canal or "ambos",
+        ordem=banner.ordem,
+        ativo=banner.ativo,
+        acao_tipo=banner.acao_tipo,
+        acao_valor=banner.acao_valor,
+    )
+    db.add(novo_banner)
+    db.commit()
+    db.refresh(novo_banner)
+    return _serializar_banner(novo_banner)
+
+
+@app.get("/banners/")
+@app.get("/banners")
 def listar_banners_ativos(db: Session = Depends(get_db)):
-    banners = db.query(models.Banner).filter(models.Banner.ativo == True).order_by(models.Banner.ordem.asc()).all()
-    return [
-        {
-            "id": b.id,
-            "titulo": b.titulo,
-            "imagem_url": b.imagem_url,
-            "ativo": b.ativo,
-            "data_criacao": b.data_criacao,
-            "tipo": getattr(b, 'tipo', 'principal'),
-            "ordem": getattr(b, 'ordem', 0),
-            "acao_tipo": getattr(b, 'acao_tipo', None),
-            "acao_valor": getattr(b, 'acao_valor', None),
-        }
-        for b in banners
-    ]
+    banners = (
+        db.query(models.Banner)
+        .filter(models.Banner.ativo == True)
+        .order_by(models.Banner.ordem.asc(), models.Banner.id.asc())
+        .all()
+    )
+    return [_serializar_banner(b) for b in banners]
+
 
 @app.delete("/admin/banners/{banner_id}")
 @app.delete("/admin/banners/{banner_id}/")
@@ -2701,24 +2788,26 @@ def deletar_banner_admin(banner_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Banner não encontrado.")
     return {"mensagem": f"Banner {banner_id} removido com sucesso!"}
 
+
 @app.put("/admin/banners/{banner_id}")
 @app.put("/admin/banners/{banner_id}/")
-def atualizar_banner_admin(banner_id: int, banner: schemas.BannerCreate, db: Session = Depends(get_db)):
+def atualizar_banner_admin(banner_id: int, banner: BannerPayload, db: Session = Depends(get_db)):
     banner_db = db.query(models.Banner).filter(models.Banner.id == banner_id).first()
     if not banner_db:
         raise HTTPException(status_code=404, detail="Banner não encontrado.")
-    
+
     banner_db.titulo = banner.titulo
     banner_db.imagem_url = banner.imagem_url
-    banner_db.tipo = getattr(banner, 'tipo', 'principal')
-    banner_db.ordem = getattr(banner, 'ordem', 0)
-    banner_db.ativo = getattr(banner, 'ativo', True)
-    banner_db.acao_tipo = getattr(banner, 'acao_tipo', None)
-    banner_db.acao_valor = getattr(banner, 'acao_valor', None)
-    
+    banner_db.tipo = banner.tipo
+    banner_db.canal = banner.canal or "ambos"
+    banner_db.ordem = banner.ordem
+    banner_db.ativo = banner.ativo
+    banner_db.acao_tipo = banner.acao_tipo
+    banner_db.acao_valor = banner.acao_valor
+
     db.commit()
     db.refresh(banner_db)
-    return banner_db
+    return _serializar_banner(banner_db)
 
 
 # ==========================================

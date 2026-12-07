@@ -27,6 +27,9 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
   // 🌟 Filtro por Tipo de Banner (null = "Todos")
   String? _tipoFiltro;
 
+  // 🌐 Filtro por Canal de Exibição (null = "Todos", 'ambos', 'site', 'app')
+  String? _canalFiltro;
+
   @override
   void initState() {
     super.initState();
@@ -120,6 +123,9 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
     final ordemCtrl = TextEditingController(text: bannerExistente?['ordem']?.toString() ?? '0');
 
     String tipoSelecionado = bannerExistente?['tipo'] ?? 'principal';
+    String canalSelecionado = ['ambos', 'site', 'app'].contains(bannerExistente?['canal'])
+        ? bannerExistente!['canal']
+        : 'ambos';
     String? acaoTipoSelecionado = bannerExistente?['acao_tipo'];
     bool ativo = bannerExistente?['ativo'] ?? true;
 
@@ -135,7 +141,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                 style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
               ),
               content: SizedBox(
-                width: 520,
+                width: 540,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -152,12 +158,41 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                       const SizedBox(height: 14),
                       TextField(
                         controller: imagemUrlCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'URL da Imagem (Proporção 16:9) *',
+                        decoration: InputDecoration(
+                          labelText: canalSelecionado == 'site'
+                              ? 'URL da Imagem Widescreen (Proporção 3:1) *'
+                              : 'URL da Imagem (Proporção 16:9) *',
                           hintText: 'https://exemplo.com/banner.jpg',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.image_outlined),
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.image_outlined),
                         ),
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String>(
+                        value: canalSelecionado,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Canal de Exibição *',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.devices_rounded),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'ambos',
+                            child: Text('App Mobile e Site Web (Ambos)', overflow: TextOverflow.ellipsis),
+                          ),
+                          DropdownMenuItem(
+                            value: 'site',
+                            child: Text('Somente Site Web (Desktop / Widescreen)', overflow: TextOverflow.ellipsis),
+                          ),
+                          DropdownMenuItem(
+                            value: 'app',
+                            child: Text('Somente App Mobile (Celular)', overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setStateModal(() => canalSelecionado = val);
+                        },
                       ),
                       const SizedBox(height: 14),
                       Row(
@@ -241,7 +276,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                       SwitchListTile(
                         activeColor: const Color(0xFF1E3A8A),
                         title: const Text('Banner Ativo', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text('Exibir imediatamente na página inicial do aplicativo.'),
+                        subtitle: const Text('Exibir imediatamente nos canais selecionados.'),
                         value: ativo,
                         onChanged: (val) => setStateModal(() => ativo = val),
                         contentPadding: EdgeInsets.zero,
@@ -276,6 +311,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                       "titulo": tituloCtrl.text.trim(),
                       "imagem_url": imagemUrlCtrl.text.trim(),
                       "tipo": tipoSelecionado,
+                      "canal": canalSelecionado,
                       "ordem": int.tryParse(ordemCtrl.text.trim()) ?? 0,
                       "ativo": ativo,
                       "acao_tipo": acaoTipoSelecionado,
@@ -342,7 +378,13 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
         atendeTipo = (b['tipo'] ?? 'principal') == _tipoFiltro;
       }
 
-      return atendeBusca && atendeTipo;
+      bool atendeCanal = true;
+      if (_canalFiltro != null) {
+        String canalBanner = (b['canal'] ?? 'ambos').toString();
+        atendeCanal = canalBanner == _canalFiltro;
+      }
+
+      return atendeBusca && atendeTipo && atendeCanal;
     }).toList();
 
     return Padding(
@@ -372,7 +414,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Cadastre e gerencie os banners promocionais exibidos no aplicativo.',
+                            'Cadastre e gerencie os banners promocionais exibidos no aplicativo e no site.',
                             style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -382,7 +424,6 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                     const SizedBox(width: 8),
                     Row(
                       children: [
-                        // 👁️ BOTÃO DE OLHO
                         IconButton(
                           icon: Icon(
                             _mostrarFiltros ? Icons.visibility_off_rounded : Icons.visibility_rounded,
@@ -417,7 +458,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                 _buildKpiGrid(),
                 const SizedBox(height: 14),
 
-                // 3. BARRA DE FERRAMENTAS E FILTROS COM ROLAGEM HORIZONTAL SEGURA
+                // 3. BARRA DE FERRAMENTAS E FILTROS
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -459,58 +500,60 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                       ),
                       const SizedBox(height: 12),
 
-                      // ChoiceChips com SingleChildScrollView horizontal para evitar estouro
+                      // Filtros de Tipo e Canal
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8.0),
-                              child: ChoiceChip(
-                                label: const Text('Todos os Tipos'),
-                                selected: _tipoFiltro == null,
-                                selectedColor: const Color(0xFF1E3A8A),
-                                backgroundColor: const Color(0xFFF1F5F9),
-                                labelStyle: TextStyle(
-                                  color: _tipoFiltro == null ? Colors.white : const Color(0xFF475569),
-                                  fontWeight: _tipoFiltro == null ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 12,
-                                ),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide.none),
-                                showCheckmark: false,
-                                onSelected: (selected) => setState(() => _tipoFiltro = null),
-                              ),
+                            _buildChipFiltro(
+                              label: 'Todos os Tipos',
+                              selecionado: _tipoFiltro == null,
+                              onSelected: () => setState(() => _tipoFiltro = null),
                             ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8.0),
-                              child: ChoiceChip(
-                                label: const Text('Principais (Topo)'),
-                                selected: _tipoFiltro == 'principal',
-                                selectedColor: const Color(0xFF1E3A8A),
-                                backgroundColor: const Color(0xFFF1F5F9),
-                                labelStyle: TextStyle(
-                                  color: _tipoFiltro == 'principal' ? Colors.white : const Color(0xFF475569),
-                                  fontWeight: _tipoFiltro == 'principal' ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 12,
-                                ),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide.none),
-                                showCheckmark: false,
-                                onSelected: (selected) => setState(() => _tipoFiltro = selected ? 'principal' : null),
-                              ),
+                            const SizedBox(width: 8),
+                            _buildChipFiltro(
+                              label: 'Principais (Topo)',
+                              selecionado: _tipoFiltro == 'principal',
+                              onSelected: () => setState(() => _tipoFiltro = _tipoFiltro == 'principal' ? null : 'principal'),
                             ),
-                            ChoiceChip(
-                              label: const Text('Secundários'),
-                              selected: _tipoFiltro == 'secundario',
-                              selectedColor: const Color(0xFF1E3A8A),
-                              backgroundColor: const Color(0xFFF1F5F9),
-                              labelStyle: TextStyle(
-                                color: _tipoFiltro == 'secundario' ? Colors.white : const Color(0xFF475569),
-                                fontWeight: _tipoFiltro == 'secundario' ? FontWeight.bold : FontWeight.w500,
-                                fontSize: 12,
-                              ),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide.none),
-                              showCheckmark: false,
-                              onSelected: (selected) => setState(() => _tipoFiltro = selected ? 'secundario' : null),
+                            const SizedBox(width: 8),
+                            _buildChipFiltro(
+                              label: 'Secundários',
+                              selecionado: _tipoFiltro == 'secundario',
+                              onSelected: () => setState(() => _tipoFiltro = _tipoFiltro == 'secundario' ? null : 'secundario'),
+                            ),
+                            Container(
+                              height: 22,
+                              width: 1,
+                              margin: const EdgeInsets.symmetric(horizontal: 12),
+                              color: const Color(0xFFE2E8F0),
+                            ),
+                            _buildChipFiltro(
+                              label: 'Todos os Canais',
+                              selecionado: _canalFiltro == null,
+                              corAtiva: const Color(0xFF0F766E),
+                              onSelected: () => setState(() => _canalFiltro = null),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildChipFiltro(
+                              label: 'App + Site',
+                              selecionado: _canalFiltro == 'ambos',
+                              corAtiva: const Color(0xFF0F766E),
+                              onSelected: () => setState(() => _canalFiltro = _canalFiltro == 'ambos' ? null : 'ambos'),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildChipFiltro(
+                              label: 'Somente Site',
+                              selecionado: _canalFiltro == 'site',
+                              corAtiva: const Color(0xFF0F766E),
+                              onSelected: () => setState(() => _canalFiltro = _canalFiltro == 'site' ? null : 'site'),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildChipFiltro(
+                              label: 'Somente App',
+                              selecionado: _canalFiltro == 'app',
+                              corAtiva: const Color(0xFF0F766E),
+                              onSelected: () => setState(() => _canalFiltro = _canalFiltro == 'app' ? null : 'app'),
                             ),
                           ],
                         ),
@@ -524,7 +567,6 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
             secondChild: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                // 👁️ Botão de olho flutuante quando o topo estiver oculto
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     backgroundColor: Colors.white,
@@ -546,7 +588,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
             ),
           ),
 
-          // 4. TABELA / LISTAGEM DE BANNERS EMPILHADA (Blindada contra overflow)
+          // 4. TABELA / LISTAGEM DE BANNERS EMPILHADA
           Expanded(
             child: Container(
               decoration: BoxDecoration(
@@ -557,7 +599,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFF1E3A8A)))
                   : bannersFiltrados.isEmpty
-                  ? const Center(child: Text('Nenhum banner cadastrado.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15)))
+                  ? const Center(child: Text('Nenhum banner encontrado.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15)))
                   : ListView.separated(
                 itemCount: bannersFiltrados.length,
                 separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -565,6 +607,7 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                   final banner = bannersFiltrados[index];
                   final int id = banner['id'] ?? 0;
                   final String tipo = banner['tipo'] ?? 'principal';
+                  final String canal = (banner['canal'] ?? 'ambos').toString();
                   final int ordem = banner['ordem'] ?? 0;
                   final bool ativo = banner['ativo'] == true;
                   final String? acaoTipo = banner['acao_tipo'];
@@ -576,6 +619,20 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                     acaoDescricao = 'Categoria: ${acaoValor ?? 'Não especificada'}';
                   } else if (acaoTipo == 'clube_prime') {
                     acaoDescricao = 'Clube Box Prime';
+                  }
+
+                  // Configuração visual da etiqueta de Canal
+                  String canalLabel = 'App + Site';
+                  Color canalCorTexto = const Color(0xFF334155);
+                  Color canalCorFundo = const Color(0xFFF1F5F9);
+                  if (canal == 'site') {
+                    canalLabel = 'Somente Site';
+                    canalCorTexto = const Color(0xFF0F766E);
+                    canalCorFundo = const Color(0xFFCCFBF1);
+                  } else if (canal == 'app') {
+                    canalLabel = 'Somente App';
+                    canalCorTexto = const Color(0xFF9A3412);
+                    canalCorFundo = const Color(0xFFFFEDD5);
                   }
 
                   return Padding(
@@ -631,6 +688,21 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
                                         color: tipo == 'principal' ? const Color(0xFF1E3A8A) : const Color(0xFF7C3AED),
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: canalCorFundo,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      canalLabel,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: canalCorTexto,
                                       ),
                                     ),
                                   ),
@@ -727,6 +799,28 @@ class _GerenciarBannersTabState extends State<GerenciarBannersTab> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildChipFiltro({
+    required String label,
+    required bool selecionado,
+    required VoidCallback onSelected,
+    Color corAtiva = const Color(0xFF1E3A8A),
+  }) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selecionado,
+      selectedColor: corAtiva,
+      backgroundColor: const Color(0xFFF1F5F9),
+      labelStyle: TextStyle(
+        color: selecionado ? Colors.white : const Color(0xFF475569),
+        fontWeight: selecionado ? FontWeight.bold : FontWeight.w500,
+        fontSize: 12,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide.none),
+      showCheckmark: false,
+      onSelected: (_) => onSelected(),
     );
   }
 

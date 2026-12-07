@@ -66,6 +66,7 @@ class SecaoPromocionalBase(BaseModel):
     banner_topo_url: Optional[str] = None
     data_fim: Optional[datetime] = None
     produto_ids: Optional[List[int]] = []
+    canal: Optional[str] = "ambos"
     
 class SecaoPromocionalCreate(SecaoPromocionalBase):
     pass
@@ -374,6 +375,7 @@ class BannerCreate(BaseModel):
     ordem: Optional[int] = 0
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
+    canal: Optional[str] = "ambos"  # 'ambos', 'site' ou 'app'
 
 class BannerResponse(BaseModel):
     id: int

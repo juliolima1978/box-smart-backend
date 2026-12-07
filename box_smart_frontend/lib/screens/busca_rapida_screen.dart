@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'produto_detalhe_screen.dart';
 import 'cart_screen.dart';
-import 'favorites_screen.dart';
-//import 'profile_screen.dart';
-import 'notificacoes_screen.dart';
-import 'search_screen.dart';
 import '../main.dart';
 
 class BuscaRapidaScreen extends StatefulWidget {
@@ -39,7 +35,11 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     TextEditingController(),
   ];
 
-  final ScrollController _scrollController = ScrollController();
+  final List<FocusNode> _focusNodes = [
+    FocusNode(),
+    FocusNode(),
+    FocusNode(),
+  ];
 
   // Armazena os resultados agrupados: { "termo": [produtos...] }
   Map<String, List<dynamic>> _resultadosBusca = {};
@@ -47,16 +47,27 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
   Map<String, Map<String, dynamic>> _metadadosTermos = {};
   bool _buscou = false;
 
+  static const List<String> _exemplosPlaceholder = [
+    'Ex: 2x Leite integral',
+    'Ex: 500g Carne moída',
+    'Ex: Pão francês',
+    'Ex: 1,5kg Batata',
+    'Ex: Arroz 5kg',
+    'Ex: Café em pó',
+  ];
+
   @override
   void dispose() {
     for (var controller in _controllers) {
       controller.dispose();
     }
-    _scrollController.dispose();
+    for (var node in _focusNodes) {
+      node.dispose();
+    }
     super.dispose();
   }
 
-  // 🧠 FUNÇÃO INTELIGENTE 1: Normalização de texto sem acentos (Corrigida)
+  // Normalização de texto sem acentos
   String _normalizarTexto(String texto) {
     const comAcento = 'ÀÁÂÃÄÅàáâãäåÒÓÔÕÖØòóôõöøÈÉÊËèéêëÇçÌÍÎÏìíîïÙÚÛÜùúûüÝýÿñ';
     const semAcento = 'AAAAAAaaaaaaOOOOOOooooooEEEEeeeeCcIIIIiiiiUUUUuuuuYyyn';
@@ -68,12 +79,72 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     return resultado.toLowerCase().trim();
   }
 
-  // 🧠 FUNÇÃO INTELIGENTE 2: Extrai quantidade e peso digitados ("2x Leite", "500g Carne", "1.5kg Batata")
+  // Peso médio unitário em gramas para produtos vendidos por kg mas comprados por unidade
+  int? _obterPesoMedioUnitarioGramas(Map<String, dynamic> prod) {
+    final num? pesoRaw = (prod['peso_medio_unidade'] ??
+        prod['peso_unitario'] ??
+        prod['peso_unidade']) as num?;
+    if (pesoRaw != null && pesoRaw > 0) {
+      return pesoRaw < 10 ? (pesoRaw * 1000).round() : pesoRaw.round();
+    }
+
+    final nome = _normalizarTexto((prod['nome'] ?? '').toString());
+    if (nome.contains('pao frances')) return 50;
+    if (nome.contains('goiaba')) return 350;
+    if (nome.contains('maca')) return 180;
+    if (nome.contains('banana')) return 150;
+    if (nome.contains('tomate')) return 150;
+    if (nome.contains('cebola')) return 150;
+    if (nome.contains('batata')) return 180;
+    if (nome.contains('laranja')) return 200;
+    if (nome.contains('limao')) return 100;
+    if (nome.contains('mamao')) return 800;
+    if (nome.contains('manga')) return 400;
+    if (nome.contains('abacate')) return 450;
+    if (nome.contains('cenoura')) return 150;
+    if (nome.contains('chuchu')) return 250;
+    if (nome.contains('pimentao')) return 180;
+    return null;
+  }
+
+  // Calcula a quantidade exata (em unidades ou gramas) a inserir no carrinho
+  int _calcularQuantidadeInicialCarrinho(
+      Map<String, dynamic> prod,
+      Map<String, dynamic>? meta,
+      ) {
+    final bool eVariavelPorPeso = prod['variavel_por_peso'] == true ||
+        prod['unidade']?.toString().toLowerCase() == 'kg';
+    final int? pesoMedioGramas =
+    eVariavelPorPeso ? _obterPesoMedioUnitarioGramas(prod) : null;
+
+    if (meta != null) {
+      final int qtdMeta = meta['quantidade'] ?? 1;
+      final bool ePeso = meta['ePeso'] == true;
+
+      if (eVariavelPorPeso) {
+        if (ePeso) return qtdMeta;
+        if (pesoMedioGramas != null) {
+          return qtdMeta * pesoMedioGramas;
+        }
+        return 1000;
+      } else {
+        return ePeso ? 1 : qtdMeta;
+      }
+    }
+
+    if (eVariavelPorPeso) {
+      return pesoMedioGramas ?? 1000;
+    }
+    return 1;
+  }
+
+  // Extrai quantidade e peso digitados ("2x Leite", "500g Carne", "1.5kg Batata")
   Map<String, dynamic> _extrairQuantidadeETermo(String entrada) {
     String texto = entrada.trim();
 
     final regexPesoG = RegExp(r'^(\d+)\s*g\b\s*(.*)$', caseSensitive: false);
-    final regexPesoKg = RegExp(r'^([\d.,]+)\s*kg\b\s*(.*)$', caseSensitive: false);
+    final regexPesoKg =
+    RegExp(r'^([\d.,]+)\s*kg\b\s*(.*)$', caseSensitive: false);
     final regexQtdX = RegExp(r'^(\d+)\s*x\b\s*(.*)$', caseSensitive: false);
     final regexQtdNum = RegExp(r'^(\d+)\s+(.*)$');
 
@@ -84,7 +155,11 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     } else if (regexPesoKg.hasMatch(texto)) {
       final match = regexPesoKg.firstMatch(texto)!;
       double kg = double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 1.0;
-      return {'termo': match.group(2)!, 'quantidade': (kg * 1000).round(), 'ePeso': true};
+      return {
+        'termo': match.group(2)!,
+        'quantidade': (kg * 1000).round(),
+        'ePeso': true
+      };
     } else if (regexQtdX.hasMatch(texto)) {
       final match = regexQtdX.firstMatch(texto)!;
       int q = int.tryParse(match.group(1)!) ?? 1;
@@ -98,117 +173,207 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     return {'termo': texto, 'quantidade': 1, 'ePeso': false};
   }
 
-  void _adicionarLinha([String valorInicial = '']) {
+  void _adicionarLinha([String valorInicial = '', bool focar = false]) {
+    final novoController = TextEditingController(text: valorInicial);
+    final novoFocus = FocusNode();
+
     setState(() {
-      _controllers.add(TextEditingController(text: valorInicial));
+      _controllers.add(novoController);
+      _focusNodes.add(novoFocus);
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
+    if (focar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (novoFocus.canRequestFocus) {
+          novoFocus.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _removerOuLimparLinha(int index) {
+    setState(() {
+      if (_controllers.length > 3) {
+        _controllers[index].dispose();
+        _focusNodes[index].dispose();
+        _controllers.removeAt(index);
+        _focusNodes.removeAt(index);
+      } else {
+        _controllers[index].clear();
       }
     });
   }
 
-  void _removerLinha(int index) {
+  void _limparTudo() {
     setState(() {
-      _controllers[index].dispose();
-      _controllers.removeAt(index);
+      for (var c in _controllers) {
+        c.dispose();
+      }
+      for (var f in _focusNodes) {
+        f.dispose();
+      }
+      _controllers.clear();
+      _focusNodes.clear();
+      for (int i = 0; i < 3; i++) {
+        _controllers.add(TextEditingController());
+        _focusNodes.add(FocusNode());
+      }
+      _resultadosBusca = {};
+      _metadadosTermos = {};
+      _buscou = false;
     });
   }
 
-  // 🧠 FUNÇÃO INTELIGENTE 3: Importar texto colado do WhatsApp ou Bloco de Notas
-  void _mostrarModalColarLista() {
+  // Importar texto colado do WhatsApp ou Bloco de Notas
+  Future<void> _mostrarModalColarLista() async {
     final TextEditingController importController = TextEditingController();
 
-    showDialog(
+    try {
+      final clipData = await Clipboard.getData(Clipboard.kTextPlain);
+      if (clipData?.text != null && clipData!.text!.trim().isNotEmpty) {
+        importController.text = clipData.text!.trim();
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.paste_rounded, color: AppColors.primaria),
-            SizedBox(width: 8),
-            Text('Colar Lista Completa', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
-        content: Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Cole sua lista (uma linha por item ou separada por vírgulas):',
-              style: TextStyle(fontSize: 12, color: Colors.black87),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-            const SizedBox(height: 10),
+            const Text(
+              'Colar Lista de Compras',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Cole sua lista do WhatsApp ou bloco de notas (um item por linha ou separado por vírgula):',
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: importController,
               maxLines: 6,
+              autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Ex:\n2x Leite\n500g Carne moída\nPão de açúcar\nFeijão',
-                hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                hintText:
+                'Ex:\n2x Leite\n500g Carne moída\nPão francês\nFeijão carioca',
+                hintStyle: TextStyle(fontSize: 12.5, color: Colors.grey.shade400),
+                filled: true,
+                fillColor: Colors.grey.shade50,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
               ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancelar',
+                      style: TextStyle(color: Colors.grey)),
+                ),
+                const Spacer(),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaria,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 22, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    final texto = importController.text.trim();
+                    if (texto.isNotEmpty) {
+                      List<String> linhas = texto
+                          .split(RegExp(r'[\n,]'))
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+
+                      if (linhas.isNotEmpty) {
+                        setState(() {
+                          for (var c in _controllers) {
+                            c.dispose();
+                          }
+                          for (var f in _focusNodes) {
+                            f.dispose();
+                          }
+                          _controllers.clear();
+                          _focusNodes.clear();
+                          for (var item in linhas) {
+                            _controllers.add(TextEditingController(text: item));
+                            _focusNodes.add(FocusNode());
+                          }
+                        });
+                        Navigator.pop(ctx);
+                        _executarBusca();
+                      }
+                    }
+                  },
+                  child: const Text(
+                    'Importar e Buscar',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaria),
-            onPressed: () {
-              final texto = importController.text.trim();
-              if (texto.isNotEmpty) {
-                List<String> linhas = texto
-                    .split(RegExp(r'[\n,]'))
-                    .map((e) => e.trim())
-                    .where((e) => e.isNotEmpty)
-                    .toList();
-
-                if (linhas.isNotEmpty) {
-                  setState(() {
-                    for (var c in _controllers) {
-                      c.dispose();
-                    }
-                    _controllers.clear();
-                    for (var item in linhas) {
-                      _controllers.add(TextEditingController(text: item));
-                    }
-                  });
-                  Navigator.pop(ctx);
-                  _executarBusca();
-                }
-              }
-            },
-            child: const Text('Importar e Buscar', style: TextStyle(color: Colors.white)),
-          ),
-        ],
       ),
     );
   }
 
-  // 🧠 FUNÇÃO INTELIGENTE 4: Carregar lista pré-definida de sugestão
+  // Carregar lista pré-definida de sugestão
   void _carregarListaPronta(List<String> itens) {
     setState(() {
       for (var c in _controllers) {
         c.dispose();
       }
+      for (var f in _focusNodes) {
+        f.dispose();
+      }
       _controllers.clear();
+      _focusNodes.clear();
       for (var item in itens) {
         _controllers.add(TextEditingController(text: item));
+        _focusNodes.add(FocusNode());
       }
     });
     _executarBusca();
   }
 
   void _executarBusca() {
+    FocusScope.of(context).unfocus();
     Map<String, List<dynamic>> resultadosTemp = {};
     Map<String, Map<String, dynamic>> metaTemp = {};
 
@@ -221,8 +386,10 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
 
         List<dynamic> encontrados = widget.produtosListaGlobal.where((prod) {
           String nomeProd = _normalizarTexto((prod['nome'] ?? '').toString());
-          String catProd = _normalizarTexto((prod['categoria'] ?? '').toString());
-          return nomeProd.contains(termoNormalizado) || catProd.contains(termoNormalizado);
+          String catProd =
+          _normalizarTexto((prod['categoria'] ?? '').toString());
+          return nomeProd.contains(termoNormalizado) ||
+              catProd.contains(termoNormalizado);
         }).toList();
 
         resultadosTemp[entradaBruta] = encontrados;
@@ -237,31 +404,21 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     });
   }
 
-  // 🧠 FUNÇÃO INTELIGENTE 5: Adicionar o 1º item encontrado de cada termo ao carrinho
+  // Adicionar o 1º item encontrado de cada termo ao carrinho
   void _adicionarTodosPrimeirosAoCarrinho() {
     int adicionadosCount = 0;
 
     setState(() {
       _resultadosBusca.forEach((termoOriginal, produtos) {
         if (produtos.isNotEmpty) {
-          final primeiroProd = produtos.first;
+          final primeiroProd = Map<String, dynamic>.from(produtos.first);
           final int produtoId = primeiroProd['id'];
           final meta = _metadadosTermos[termoOriginal];
+          final int quantidadeFinal =
+          _calcularQuantidadeInicialCarrinho(primeiroProd, meta);
 
-          bool eVariavelPorPeso = primeiroProd['variavel_por_peso'] == true ||
-              primeiroProd['unidade']?.toString().toLowerCase() == 'kg';
-
-          int quantidadeFinal = 1;
-          if (meta != null) {
-            int qtdSugerida = meta['quantidade'] ?? 1;
-            if (eVariavelPorPeso) {
-              quantidadeFinal = meta['ePeso'] ? qtdSugerida : 1000;
-            } else {
-              quantidadeFinal = meta['ePeso'] ? 1 : qtdSugerida;
-            }
-          }
-
-          widget.carrinho[produtoId] = (widget.carrinho[produtoId] ?? 0) + quantidadeFinal;
+          widget.carrinho[produtoId] =
+              (widget.carrinho[produtoId] ?? 0) + quantidadeFinal;
           adicionadosCount++;
         }
       });
@@ -269,319 +426,663 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$adicionadosCount item(ns) adicionado(s) à sua sacola! 🎉'),
+        content: Text('$adicionadosCount item(ns) adicionado(s) à sacola!'),
         backgroundColor: Colors.green.shade800,
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
+  int get _qtdItensPreenchidos =>
+      _controllers.where((c) => c.text.trim().isNotEmpty).length;
+
+  int get _qtdTotalBadge => widget.carrinho.entries.fold<int>(0, (sum, entry) {
+    if (entry.value <= 0) return sum;
+    final prod = widget.produtosListaGlobal.firstWhere(
+          (p) => p['id'].toString() == entry.key.toString(),
+      orElse: () => null,
+    );
+    bool eVariavelPorPeso = false;
+    if (prod != null) {
+      eVariavelPorPeso = prod['variavel_por_peso'] == true ||
+          prod['unidade']?.toString().toLowerCase() == 'kg';
+    } else if (entry.value > 50) {
+      eVariavelPorPeso = true;
+    }
+    return sum + (eVariavelPorPeso ? 1 : entry.value);
+  });
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(155),
-        child: _buildCustomAppBar(),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              size: 19, color: Colors.black87),
+          onPressed: () {
+            if (widget.onMudarAba != null) {
+              widget.onMudarAba!(0);
+            } else if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            }
+          },
+        ),
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Lista Rápida',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            Text(
+              'Busque vários itens de uma só vez',
+              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _mostrarModalColarLista,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primaria,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primariaMuitoClara,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'Colar lista',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primaria,
+                ),
+              ),
+            ),
+          ),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.shopping_bag_outlined,
+                    color: Colors.black87, size: 22),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => CartScreen(
+                        clienteId: widget.clienteId,
+                        token: widget.token,
+                        carrinho: widget.carrinho,
+                        produtos: widget.produtosListaGlobal,
+                        clienteNome: 'Cliente',
+                        onLimparCarrinho: () =>
+                            setState(() => widget.carrinho.clear()),
+                      ),
+                    ),
+                  ).then((_) => setState(() {}));
+                },
+              ),
+              if (_qtdTotalBadge > 0)
+                Positioned(
+                  right: 7,
+                  top: 7,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                    ),
+                    constraints:
+                    const BoxConstraints(minWidth: 16, minHeight: 16),
+                    child: Text(
+                      '$_qtdTotalBadge',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // SUGESTÕES RÁPIDAS EM CARROSSEL HORIZONTAL
+            Row(
+              children: [
+                Text(
+                  'Listas prontas:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildChipSugestao(
+                          emoji: '🥩',
+                          label: 'Churrasco',
+                          itens: const [
+                            'Carne',
+                            'Cerveja',
+                            'Carvão',
+                            'Pão de alho',
+                            'Sal grosso'
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+                        _buildChipSugestao(
+                          emoji: '☕',
+                          label: 'Café da Manhã',
+                          itens: const [
+                            'Leite',
+                            'Café',
+                            'Pão',
+                            'Manteiga',
+                            'Queijo'
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+                        _buildChipSugestao(
+                          emoji: '🧹',
+                          label: 'Limpeza',
+                          itens: const [
+                            'Detergente',
+                            'Sabão em pó',
+                            'Desinfetante',
+                            'Papel higiênico'
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // BLOCO DE NOTAS DE ITENS
             Container(
-              padding: const EdgeInsets.all(16),
-              color: Colors.white,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey.shade200),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () {
-                          // 🌟 CORREÇÃO: Volta para a Home (índice 0) em vez de destruir a tela
-                          if (widget.onMudarAba != null) {
-                            widget.onMudarAba!(0);
-                          }
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
-                          child: Row(
-                            children: [
-                              Icon(Icons.arrow_back_ios_new_rounded, size: 14, color: Colors.black87),
-                              SizedBox(width: 4),
-                              Text('Voltar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                            ],
+                      const Text(
+                        'Seus itens',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (_qtdItensPreenchidos > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.primariaMuitoClara,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$_qtdItensPreenchidos ${_qtdItensPreenchidos == 1 ? 'item' : 'itens'}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaria,
+                            ),
                           ),
                         ),
-                      ),
                       const Spacer(),
-                      Text(
-                        'Página Inicial / LISTA RÁPIDA',
-                        style: TextStyle(color: Colors.grey.shade600, fontSize: 11, fontWeight: FontWeight.w500),
-                      ),
+                      if (_qtdItensPreenchidos > 0 || _buscou)
+                        InkWell(
+                          onTap: _limparTudo,
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            child: Text(
+                              'Limpar',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(
-                      'LISTA RÁPIDA',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.alkatra(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 34,
-                        color: AppColors.primaria,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 10),
 
-                  // 🏷️ ATALHOS DE LISTAS PRONTAS DA SEMANA
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        const Text('Sugestões: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-                        ActionChip(
-                          avatar: const Text('🥩', style: TextStyle(fontSize: 12)),
-                          label: const Text('Churrasco', style: TextStyle(fontSize: 11)),
-                          onPressed: () => _carregarListaPronta(['Carne', 'Cerveja', 'Carvão', 'Pão de alho', 'Sal grosso']),
-                        ),
-                        const SizedBox(width: 6),
-                        ActionChip(
-                          avatar: const Text('☕', style: TextStyle(fontSize: 12)),
-                          label: const Text('Café da Manhã', style: TextStyle(fontSize: 11)),
-                          onPressed: () => _carregarListaPronta(['Leite', 'Café', 'Pão', 'Manteiga', 'Queijo']),
-                        ),
-                        const SizedBox(width: 6),
-                        ActionChip(
-                          avatar: const Text('🧹', style: TextStyle(fontSize: 12)),
-                          label: const Text('Limpeza', style: TextStyle(fontSize: 11)),
-                          onPressed: () => _carregarListaPronta(['Detergente', 'Sabão em pó', 'Desinfetante', 'Papel higiênico']),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
+                  // LINHAS NUMERADAS DINÂMICAS
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _controllers.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final controller = _controllers[index];
+                      final temTexto = controller.text.trim().isNotEmpty;
+                      final placeholder = _exemplosPlaceholder[
+                      index % _exemplosPlaceholder.length];
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Digite os itens que você procura:',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
-                      ),
-                      InkWell(
-                        onTap: _mostrarModalColarLista,
-                        child: const Row(
+                      return Container(
+                        height: 44,
+                        padding: const EdgeInsets.only(left: 10, right: 6),
+                        decoration: BoxDecoration(
+                          color: temTexto
+                              ? Colors.green.shade50.withOpacity(0.45)
+                              : Colors.grey.shade50,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: temTexto
+                                ? Colors.green.shade300
+                                : Colors.grey.shade200,
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Icon(Icons.content_paste_go_rounded, size: 14, color: AppColors.primaria),
-                            SizedBox(width: 4),
-                            Text('Colar Lista', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaria)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  SizedBox(
-                    height: 150,
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      itemCount: _controllers.length,
-                      itemBuilder: (context, index) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8.0),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  height: 42,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade100,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: Colors.grey.shade300),
+                            Container(
+                              width: 22,
+                              height: 22,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: temTexto
+                                    ? AppColors.primaria
+                                    : Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: temTexto
+                                      ? Colors.white
+                                      : Colors.grey.shade600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: controller,
+                                focusNode: _focusNodes[index],
+                                textInputAction: TextInputAction.next,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black87,
+                                ),
+                                onChanged: (val) {
+                                  if (index == _controllers.length - 1 &&
+                                      val.trim().isNotEmpty) {
+                                    _adicionarLinha();
+                                  } else {
+                                    setState(() {});
+                                  }
+                                },
+                                onSubmitted: (_) {
+                                  if (index + 1 < _focusNodes.length) {
+                                    _focusNodes[index + 1].requestFocus();
+                                  } else {
+                                    _executarBusca();
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  hintText: placeholder,
+                                  hintStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Colors.grey.shade400,
                                   ),
-                                  child: TextField(
-                                    controller: _controllers[index],
-                                    decoration: InputDecoration(
-                                      hintText: 'Ex: 2x Leite, 500g Carne, Pão...',
-                                      hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                                      border: InputBorder.none,
-                                      contentPadding: const EdgeInsets.only(bottom: 11),
-                                    ),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                            if (temTexto || _controllers.length > 3)
+                              InkWell(
+                                onTap: () => _removerOuLimparLinha(index),
+                                borderRadius: BorderRadius.circular(14),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: Colors.grey.shade500,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              if (_controllers.length > 1)
-                                IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline, color: Colors.redAccent, size: 22),
-                                  onPressed: () => _removerLinha(index),
-                                  tooltip: 'Remover linha',
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // RODAPÉ DO CARD: + ADICIONAR LINHA & BUSCAR TUDO
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () => _adicionarLinha('', true),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 8),
+                          child: Row(
+                            children: const [
+                              Icon(Icons.add,
+                                  size: 17, color: AppColors.primaria),
+                              SizedBox(width: 4),
+                              Text(
+                                'Nova linha',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.primaria,
+                                  fontWeight: FontWeight.bold,
                                 ),
+                              ),
                             ],
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _adicionarLinha(),
-                        icon: const Icon(Icons.add, size: 16, color: AppColors.primaria),
-                        label: const Text('Adicionar item', style: TextStyle(fontSize: 12, color: AppColors.primaria, fontWeight: FontWeight.bold)),
-                      ),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaria,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                          elevation: 0,
                         ),
-                        onPressed: _executarBusca,
-                        child: const Text('Buscar Tudo', style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: 44,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaria,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              elevation: 0,
+                            ),
+                            onPressed: _executarBusca,
+                            icon: const Icon(Icons.search_rounded,
+                                size: 18, color: Colors.white),
+                            label: Text(
+                              _qtdItensPreenchidos > 0
+                                  ? 'Buscar $_qtdItensPreenchidos ${_qtdItensPreenchidos == 1 ? 'item' : 'itens'}'
+                                  : 'Buscar Tudo',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, thickness: 1),
 
-            !_buscou
-                ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 40.0),
-              child: Center(
+            const SizedBox(height: 16),
+
+            // ESTADO INICIAL (DICA ÚTIL) OU RESULTADOS
+            if (!_buscou)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Image.asset(
-                      'assets/icones/catalog-magazine_thin.png',
-                      width: 50,
-                      height: 50,
-                      fit: BoxFit.contain,
-                      color:  Colors.grey.shade400,
-                      colorBlendMode: BlendMode.srcIn,
-                    ),/*Icon(Icons.list_alt_rounded, size: 50, color: Colors.grey.shade400),*/
-                    const SizedBox(height: 12),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Text(
-                        'Preencha os itens acima ou cole uma lista para buscar tudo de uma vez.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
-                      ),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline,
+                            size: 16, color: AppColors.primaria),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Dica: informe quantidades direto no texto',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _buildTagExemplo('2x Leite'),
+                        _buildTagExemplo('500g Carne moída'),
+                        _buildTagExemplo('1,5kg Tomate'),
+                        _buildTagExemplo('3 Pão francês'),
+                      ],
                     ),
                   ],
                 ),
-              ),
-            )
-                : _resultadosBusca.isEmpty
-                ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40.0),
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Text(
-                    'Nenhum termo válido informado.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
-                  ),
+              )
+            else if (_resultadosBusca.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
-              ),
-            )
-                : Column(
-              children: [
-                // 🛒 BOTÃO DE AÇÃO RÁPIDA: Adicionar 1º produto de cada grupo ao carrinho
-                Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green.shade700,
-                      minimumSize: const Size(double.infinity, 45),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    icon: const Icon(Icons.add_shopping_cart_rounded, color: Colors.white),
-                    label: const Text(
-                      'Adicionar 1º produto de cada termo ao Carrinho',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                    onPressed: _adicionarTodosPrimeirosAoCarrinho,
-                  ),
+                child: const Text(
+                  'Digite pelo menos um item acima para pesquisar.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
                 ),
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: _resultadosBusca.length,
-                  itemBuilder: (context, index) {
-                    String termoPesquisado = _resultadosBusca.keys.elementAt(index);
-                    List<dynamic> produtos = _resultadosBusca[termoPesquisado]!;
-                    final meta = _metadadosTermos[termoPesquisado];
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green.shade700,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.add, color: Colors.white, size: 20),
+                      label: const Text(
+                        'Adicionar 1º de cada item à sacola',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      onPressed: _adicionarTodosPrimeirosAoCarrinho,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-                          child: Row(
-                            children: [
-                              Text(
-                                'Resultados para: "$termoPesquisado"',
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaria),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '(${produtos.length})',
-                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                              ),
-                              if (meta != null && (meta['quantidade'] > 1 || meta['ePeso'] == true)) ...[
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(color: Colors.amber.shade100, borderRadius: BorderRadius.circular(6)),
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _resultadosBusca.length,
+                    itemBuilder: (context, index) {
+                      String termoPesquisado =
+                      _resultadosBusca.keys.elementAt(index);
+                      List<dynamic> produtos =
+                      _resultadosBusca[termoPesquisado]!;
+                      final meta = _metadadosTermos[termoPesquisado];
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 8.0, horizontal: 2.0),
+                            child: Row(
+                              children: [
+                                Expanded(
                                   child: Text(
-                                    meta['ePeso'] ? 'Sugerido: ${meta['quantidade']}g' : 'Sugerido: ${meta['quantidade']}x',
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                                    '"$termoPesquisado" (${produtos.length})',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black87,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                                if (meta != null &&
+                                    (meta['quantidade'] > 1 ||
+                                        meta['ePeso'] == true))
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.amber.shade100,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      meta['ePeso']
+                                          ? 'Qtd: ${meta['quantidade']}g'
+                                          : 'Qtd: ${meta['quantidade']}x',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.amber.shade900,
+                                      ),
+                                    ),
+                                  ),
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                        produtos.isEmpty
-                            ? Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                          child: const Text('Nenhum produto encontrado para este item.', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        )
-                            : SizedBox(
-                          height: 260,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: produtos.length,
-                            itemBuilder: (context, prodIndex) {
-                              return Container(
-                                width: 160,
-                                margin: const EdgeInsets.only(right: 10, bottom: 8),
-                                child: _buildCardProduto(produtos[prodIndex], prodIndex, meta),
-                              );
-                            },
+                          produtos.isEmpty
+                              ? Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border:
+                              Border.all(color: Colors.grey.shade200),
+                            ),
+                            child: const Text(
+                              'Nenhum produto encontrado para este item.',
+                              style: TextStyle(
+                                  color: Colors.grey, fontSize: 12),
+                            ),
+                          )
+                              : SizedBox(
+                            height: 255,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: produtos.length,
+                              itemBuilder: (context, prodIndex) {
+                                return Container(
+                                  width: 158,
+                                  margin: const EdgeInsets.only(
+                                      right: 10, bottom: 8),
+                                  child: _buildCardProduto(
+                                      produtos[prodIndex],
+                                      prodIndex,
+                                      meta),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                        const Divider(height: 20),
-                      ],
-                    );
-                  },
-                ),
-              ],
+                          const SizedBox(height: 6),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChipSugestao({
+    required String emoji,
+    required String label,
+    required List<String> itens,
+  }) {
+    return InkWell(
+      onTap: () => _carregarListaPronta(itens),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 13)),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
             ),
           ],
         ),
@@ -589,233 +1090,42 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     );
   }
 
-  Widget _buildCustomAppBar() {
-    final int qtdTotalBadge = widget.carrinho.entries.fold<int>(0, (sum, entry) {
-      if (entry.value <= 0) return sum;
-
-      final prod = widget.produtosListaGlobal.firstWhere(
-            (p) => p['id'].toString() == entry.key.toString(),
-        orElse: () => null,
-      );
-
-      bool eVariavelPorPeso = false;
-      if (prod != null) {
-        eVariavelPorPeso = prod['variavel_por_peso'] == true ||
-            prod['unidade']?.toString().toLowerCase() == 'kg';
-      } else if (entry.value > 50) {
-        eVariavelPorPeso = true;
-      }
-
-      return sum + (eVariavelPorPeso ? 1 : entry.value);
-    });
-
-    return AppBar(
-      toolbarHeight: 155,
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      elevation: 3,
-      shadowColor: Colors.black.withOpacity(0.08),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+  Widget _buildTagExemplo(String texto) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(6),
       ),
-      automaticallyImplyLeading: false,
-      flexibleSpace: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: Image.asset('assets/icones/circle-user (2).png', color: AppColors.primaria, height: 26),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ProfileScreen(
-                                clienteId: widget.clienteId,
-                                token: widget.token,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          IconButton(
-                            icon: Image.asset('assets/icones/order-history_thin.png', width: 24, height: 24, color: AppColors.primaria, colorBlendMode: BlendMode.srcIn),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => CartScreen(
-                                    clienteId: widget.clienteId,
-                                    token: widget.token,
-                                    carrinho: widget.carrinho,
-                                    produtos: widget.produtosListaGlobal,
-                                    clienteNome: 'Cliente',
-                                    onLimparCarrinho: () => setState(() => widget.carrinho.clear()),
-                                  ),
-                                ),
-                              ).then((_) => setState(() {}));
-                            },
-                          ),
-                          if (qtdTotalBadge > 0)
-                            Positioned(
-                              right: 9,
-                              top: 5,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Colors.red,
-                                  shape: BoxShape.circle,
-                                ),
-                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                                child: Text(
-                                  '$qtdTotalBadge',
-                                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: GestureDetector(
-                        onTap: () {
-                          // 🌟 CORREÇÃO: Volta para a Home (índice 0)
-                          if (widget.onMudarAba != null) {
-                            widget.onMudarAba!(0);
-                          }
-                        },
-                        child: Image.asset(
-                          'assets/logogimptesc.png',
-                          height: 75,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Text(
-                            'BOX SMART',
-                            style: TextStyle(
-                              color: AppColors.primaria,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: Image.asset('assets/icones/heart_thin.png', width: 22, height: 22, color: AppColors.primaria, colorBlendMode: BlendMode.srcIn),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => FavoritesScreen(
-                                clienteId: widget.clienteId,
-                                token: widget.token,
-                                baseUrl: widget.baseUrl,
-                                carrinho: widget.carrinho,
-                                favoritosIds: widget.favoritosIds,
-                                produtosListaGlobal: widget.produtosListaGlobal,
-                                onAtualizouCarrinho: () => setState(() {}),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      IconButton(
-                        icon: Image.asset('assets/icones/bell (1).png', color: AppColors.primaria, height: 22),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => NotificacoesScreen(
-                                clienteId: widget.clienteId,
-                                token: widget.token,
-                                baseUrl: widget.baseUrl,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: TextField(
-                  readOnly: true,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => SearchScreen(
-                          clienteId: widget.clienteId,
-                          token: widget.token,
-                          carrinho: widget.carrinho,
-                          favoritosIds: widget.favoritosIds,
-                          produtosListaGlobal: widget.produtosListaGlobal,
-                          //baseUrl: '',
-                        ),
-                      ),
-                    );
-                  },
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'O que você procura hoje?',
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: Colors.grey.shade500,
-                      size: 20,
-                    ),
-                    prefixIconConstraints: const BoxConstraints(
-                      minWidth: 38,
-                      minHeight: 36,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 12,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: Colors.grey.shade700,
         ),
       ),
     );
   }
 
-  Widget _buildCardProduto(Map<String, dynamic> prod, int index, Map<String, dynamic>? meta) {
-    final double precoNormal = double.tryParse(prod['preco'].toString().replaceAll(',', '.')) ?? 0.0;
+  Widget _buildCardProduto(
+      Map<String, dynamic> prod, int index, Map<String, dynamic>? meta) {
+    final double precoNormal =
+        double.tryParse(prod['preco'].toString().replaceAll(',', '.')) ?? 0.0;
     final int produtoId = prod['id'] ?? index;
     final int quantidadeNoCarrinho = widget.carrinho[produtoId] ?? 0;
 
     final bool eVariavelPorPeso = prod['variavel_por_peso'] == true ||
         prod['unidade']?.toString().toLowerCase() == 'kg';
+    final int? pesoMedioGramas =
+    eVariavelPorPeso ? _obterPesoMedioUnitarioGramas(prod) : null;
+    final bool vendaPorUnidadeEstimada =
+        eVariavelPorPeso && pesoMedioGramas != null;
+    final int unidadesNoCarrinho = vendaPorUnidadeEstimada
+        ? (quantidadeNoCarrinho / pesoMedioGramas).round().clamp(1, 999)
+        : quantidadeNoCarrinho;
+    final int passoAjuste =
+    vendaPorUnidadeEstimada ? pesoMedioGramas : (eVariavelPorPeso ? 250 : 1);
 
     return GestureDetector(
       onTap: () {
@@ -836,11 +1146,15 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 4)),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
           ],
-          border: Border.all(color: Colors.grey.shade100),
+          border: Border.all(color: Colors.grey.shade200),
         ),
         child: Padding(
           padding: const EdgeInsets.all(8.0),
@@ -850,56 +1164,84 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
             children: [
               Center(
                 child: SizedBox(
-                  height: 90,
-                  child: prod['imagem_url'] != null && prod['imagem_url'].toString().startsWith('http')
-                      ? Image.network(prod['imagem_url'], fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag, size: 40, color: Colors.grey))
-                      : const Icon(Icons.shopping_bag, size: 40, color: Colors.grey),
+                  height: 88,
+                  child: prod['imagem_url'] != null &&
+                      prod['imagem_url'].toString().startsWith('http')
+                      ? Image.network(
+                    prod['imagem_url'],
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.shopping_bag,
+                      size: 40,
+                      color: Colors.grey,
+                    ),
+                  )
+                      : const Icon(Icons.shopping_bag,
+                      size: 40, color: Colors.grey),
                 ),
               ),
               Text(
                 prod['nome'] ?? '',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black87),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black87,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text('R\$', style: TextStyle(fontSize: 10, color: Colors.black87, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'R\$',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: Colors.black87,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(width: 2),
-                  Text(precoNormal.toStringAsFixed(2).replaceAll('.', ','), style: const TextStyle(fontSize: 15, color: Colors.black87, fontWeight: FontWeight.w900)),
+                  Text(
+                    precoNormal.toStringAsFixed(2).replaceAll('.', ','),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: Colors.black87,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                   if (eVariavelPorPeso)
-                    const Text('/kg', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                    const Text('/kg',
+                        style: TextStyle(fontSize: 10, color: Colors.grey)),
                 ],
               ),
               SizedBox(
                 width: double.infinity,
-                height: 30,
+                height: 32,
                 child: quantidadeNoCarrinho == 0
                     ? ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaria,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     padding: EdgeInsets.zero,
                   ),
                   onPressed: () {
                     setState(() {
-                      int qtdAdicionar = 1;
-                      if (meta != null) {
-                        int qtdMeta = meta['quantidade'] ?? 1;
-                        if (eVariavelPorPeso) {
-                          qtdAdicionar = meta['ePeso'] ? qtdMeta : 1000;
-                        } else {
-                          qtdAdicionar = meta['ePeso'] ? 1 : qtdMeta;
-                        }
-                      } else if (eVariavelPorPeso) {
-                        qtdAdicionar = 1000;
-                      }
-                      widget.carrinho[produtoId] = qtdAdicionar;
+                      widget.carrinho[produtoId] =
+                          _calcularQuantidadeInicialCarrinho(prod, meta);
                     });
                   },
-                  child: const Text('Adicionar', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'Adicionar',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 )
                     : Container(
                   decoration: BoxDecoration(
@@ -913,12 +1255,13 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
                       IconButton(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        icon: const Icon(Icons.remove, size: 14, color: AppColors.primaria),
+                        icon: const Icon(Icons.remove,
+                            size: 15, color: AppColors.primaria),
                         onPressed: () {
                           setState(() {
-                            int decremento = eVariavelPorPeso ? 250 : 1;
-                            if (quantidadeNoCarrinho > decremento) {
-                              widget.carrinho[produtoId] = quantidadeNoCarrinho - decremento;
+                            if (quantidadeNoCarrinho > passoAjuste) {
+                              widget.carrinho[produtoId] =
+                                  quantidadeNoCarrinho - passoAjuste;
                             } else {
                               widget.carrinho.remove(produtoId);
                             }
@@ -926,19 +1269,26 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
                         },
                       ),
                       Text(
-                        eVariavelPorPeso
+                        vendaPorUnidadeEstimada
+                            ? '$unidadesNoCarrinho un'
+                            : (eVariavelPorPeso
                             ? '${(quantidadeNoCarrinho / 1000.0).toStringAsFixed(2).replaceAll('.', ',')}kg'
-                            : '$quantidadeNoCarrinho',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaria),
+                            : '$quantidadeNoCarrinho'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaria,
+                        ),
                       ),
                       IconButton(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        icon: const Icon(Icons.add, size: 14, color: AppColors.primaria),
+                        icon: const Icon(Icons.add,
+                            size: 15, color: AppColors.primaria),
                         onPressed: () {
                           setState(() {
-                            int incremento = eVariavelPorPeso ? 250 : 1;
-                            widget.carrinho[produtoId] = quantidadeNoCarrinho + incremento;
+                            widget.carrinho[produtoId] =
+                                quantidadeNoCarrinho + passoAjuste;
                           });
                         },
                       ),
