@@ -1056,7 +1056,7 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
   String buscaProdutoModal = '';
   bool salvando = false;
 
-  final List> tiposDisponiveis = [
+  final List<dynamic> tiposDisponiveis = [
   {
   'value': 'campanha_tematica',
   'label': '🔥 Campanha Temática (Black Friday, Natal...)',
