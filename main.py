@@ -1636,6 +1636,24 @@ def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = 
 # ==========================================
 # 📂 ROTAS DE PRODUTOS
 # ==========================================
+
+@app.delete("/admin/secoes/{secao_id}")
+def deletar_secao(secao_id: int, db: Session = Depends(get_db)):
+    secao = (
+        db.query(models.SecaoPromocional)
+        .filter(models.SecaoPromocional.id == secao_id)
+        .first()
+    )
+    if not secao:
+        raise HTTPException(status_code=404, detail="Se??o n?o encontrada.")
+
+    if hasattr(secao, "produtos"):
+        secao.produtos = []
+
+    db.delete(secao)
+    db.commit()
+    return {"mensagem": "Se??o exclu?da com sucesso!"}
+
 @app.get("/api/produtos/")
 @app.get("/api/produtos")
 def listar_produtos(sem_foto: bool = Query(False), db: Session = Depends(get_db)):
