@@ -1869,6 +1869,35 @@ def obter_home(canal: str = "app", db: Session = Depends(get_db)):
                 "itens": banners_principais,
                 "produtos": []
             })
+        if getattr(s, 'tipo', None) == 'carrossel_vertical':
+            cards_lista = []
+            raw_cards = getattr(s, 'cards_json', None)
+            if raw_cards:
+                try:
+                    parsed = json.loads(raw_cards)
+                    if isinstance(parsed, list):
+                        cards_lista = [c for c in parsed if isinstance(c, dict) and (c.get('imagem_url') or c.get('url'))]
+                except Exception:
+                    cards_lista = []
+            if not cards_lista and getattr(s, 'banner_url', None):
+                cards_lista = [{
+                    "imagem_url": s.banner_url,
+                    "titulo": getattr(s, 'titulo', ''),
+                    "acao_tipo": getattr(s, 'acao_tipo', None),
+                    "acao_valor": getattr(s, 'acao_valor', None),
+                }]
+            if cards_lista:
+                resultado.append({
+                    "id": s.id,
+                    "titulo": s.titulo,
+                    "subtitulo": getattr(s, 'subtitulo', None),
+                    "tipo": "carrossel_vertical",
+                    "ordem": getattr(s, 'ordem', 0),
+                    "canal": getattr(s, 'canal', 'ambos') or 'ambos',
+                    "itens": cards_lista,
+                    "produtos": [],
+                })
+            continue
         if tipo_lower == 'banner_com_titulo':
             banner_url = getattr(s, 'banner_url', None)
             resultado.append({
