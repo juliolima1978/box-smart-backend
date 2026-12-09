@@ -94,7 +94,7 @@ class SecaoPromocional(Base):
     @property
     def produto_ids(self):
         return [p.id for p in self.produtos] if self.produtos else []
-
+    cards_json = Column(Text, nullable=True)
 
 class Categoria(Base):
     __tablename__ = "categorias"
