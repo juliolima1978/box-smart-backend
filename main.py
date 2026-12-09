@@ -91,6 +91,7 @@ def _atualizar_colunas_secoes():
         ("acao_tipo", "VARCHAR(50)"),
         ("acao_valor", "VARCHAR(255)"),
         ("canal", "VARCHAR(20) DEFAULT 'ambos'"),
+        ("cards_json", "TEXT"),
         ("subtitulo", "VARCHAR(255)"),
         ("badge_texto", "VARCHAR(60)"),
         ("cor_fundo", "VARCHAR(20)"),
@@ -106,6 +107,7 @@ def _atualizar_colunas_secoes():
         ("acao_tipo", "VARCHAR(50)"),
         ("acao_valor", "VARCHAR(255)"),
         ("canal", "VARCHAR(20) DEFAULT 'ambos'"),
+        ("cards_json", "TEXT"),
     ]
     with engine.begin() as conn:
         for col, tipo in colunas_secoes:
@@ -956,6 +958,7 @@ class SecaoPromocionalBase(BaseModel):
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
+    cards_imagem: Optional[List[dict]] = None
     subtitulo: Optional[str] = None
     badge_texto: Optional[str] = None
     cor_fundo: Optional[str] = None
@@ -977,6 +980,7 @@ class SecaoPromocionalUpdate(BaseModel):
     categoria_id: Optional[int] = None
     acao_tipo: Optional[str] = None
     acao_valor: Optional[str] = None
+    cards_imagem: Optional[List[dict]] = None
     subtitulo: Optional[str] = None
     badge_texto: Optional[str] = None
     cor_fundo: Optional[str] = None
@@ -1538,6 +1542,7 @@ def listar_secoes_admin(db: Session = Depends(get_db)):
             "categoria_id": getattr(s, 'categoria_id', None),
             "acao_tipo": getattr(s, 'acao_tipo', None),
             "acao_valor": getattr(s, 'acao_valor', None),
+            "cards_imagem": json.loads(getattr(s, 'cards_json', None) or '[]'),
             "subtitulo": getattr(s, 'subtitulo', None),
             "badge_texto": getattr(s, 'badge_texto', None),
             "cor_fundo": getattr(s, 'cor_fundo', None),
@@ -1572,6 +1577,7 @@ def criar_secao(dados: SecaoPromocionalBase, db: Session = Depends(get_db)):
             categoria_id=dados.categoria_id,
             acao_tipo=dados.acao_tipo,
             acao_valor=dados.acao_valor,
+            cards_json=json.dumps(dados.cards_imagem or [], ensure_ascii=False),
             subtitulo=dados.subtitulo,
             badge_texto=dados.badge_texto,
             cor_fundo=dados.cor_fundo,
@@ -1619,6 +1625,8 @@ def atualizar_secao(secao_id: int, dados: SecaoPromocionalUpdate, db: Session = 
     for campo in campos:
         if campo in dados.model_fields_set:
             setattr(secao, campo, getattr(dados, campo))
+    if "cards_imagem" in dados.model_fields_set:
+        secao.cards_json = json.dumps(dados.cards_imagem or [], ensure_ascii=False)
 
     if "produto_ids" in dados.model_fields_set and dados.produto_ids is not None:
         produtos_encontrados = (
@@ -1872,6 +1880,7 @@ def obter_home(canal: str = "app", db: Session = Depends(get_db)):
                 "banner_url": banner_url,
                 "acao_tipo": getattr(s, 'acao_tipo', None),
                 "acao_valor": getattr(s, 'acao_valor', None),
+            "cards_imagem": json.loads(getattr(s, 'cards_json', None) or '[]'),
                 "itens": [
                     {
                         "id": s.id,
@@ -1880,6 +1889,7 @@ def obter_home(canal: str = "app", db: Session = Depends(get_db)):
                         "tipo": "banner_com_titulo",
                         "acao_tipo": getattr(s, 'acao_tipo', None),
                         "acao_valor": getattr(s, 'acao_valor', None),
+            "cards_imagem": json.loads(getattr(s, 'cards_json', None) or '[]'),
                     }
                 ] if banner_url else [],
                 "produtos": []

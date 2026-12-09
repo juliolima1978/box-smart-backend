@@ -55,8 +55,9 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
       if (mounted) {
         setState(() {
           if (resSecoes.statusCode == 200) {
-            final List<dynamic> listaCarregada =
-                List<dynamic>.from(jsonDecode(resSecoes.body) ?? []);
+            final List<dynamic> listaCarregada = List<dynamic>.from(
+              jsonDecode(resSecoes.body) ?? [],
+            );
             listaCarregada.sort((a, b) {
               final int ordemA =
                   int.tryParse(a['ordem']?.toString() ?? '0') ?? 0;
@@ -102,7 +103,8 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
     });
 
     final List<dynamic> prodsAtuais = secao['produtos'] ?? [];
-    final List<int> produtoIds = (secao['produto_ids'] as List<dynamic>?)
+    final List<int> produtoIds =
+        (secao['produto_ids'] as List<dynamic>?)
             ?.map((e) => int.tryParse(e.toString()) ?? 0)
             .where((pid) => pid != 0)
             .toList() ??
@@ -128,6 +130,7 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
       "cor_texto": secao['cor_texto'],
       "banner_topo_url": secao['banner_topo_url'],
       "data_fim": secao['data_fim'],
+      if (secao['cards_imagem'] != null) "cards_imagem": secao['cards_imagem'],
       "produto_ids": produtoIds,
     };
 
@@ -189,7 +192,10 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
             onPressed: () => Navigator.pop(context, true),
             child: const Text(
               'Excluir',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -274,8 +280,10 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
   @override
   Widget build(BuildContext context) {
     final secoesFiltradas = _secoes.where((s) {
-      final String canalItem =
-          (s['canal'] ?? 'ambos').toString().trim().toLowerCase();
+      final String canalItem = (s['canal'] ?? 'ambos')
+          .toString()
+          .trim()
+          .toLowerCase();
       if (_filtroCanal != 'todos' && canalItem != _filtroCanal) {
         return false;
       }
@@ -316,7 +324,7 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Crie vitrines personalizadas, separe o que vai para App ou Site e escolha os produtos.',
+                            'Crie vitrines personalizadas, separe o que vai para App ou Site e escolha os produtos ou cards.',
                             style: TextStyle(
                               fontSize: 13,
                               color: Color(0xFF64748B),
@@ -463,19 +471,31 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                           items: const [
                             DropdownMenuItem(
                               value: 'todos',
-                              child: Text('Todos os Canais', style: TextStyle(fontSize: 13)),
+                              child: Text(
+                                'Todos os Canais',
+                                style: TextStyle(fontSize: 13),
+                              ),
                             ),
                             DropdownMenuItem(
                               value: 'ambos',
-                              child: Text('App + Site', style: TextStyle(fontSize: 13)),
+                              child: Text(
+                                'App + Site',
+                                style: TextStyle(fontSize: 13),
+                              ),
                             ),
                             DropdownMenuItem(
                               value: 'site',
-                              child: Text('Somente Site Web', style: TextStyle(fontSize: 13)),
+                              child: Text(
+                                'Somente Site Web',
+                                style: TextStyle(fontSize: 13),
+                              ),
                             ),
                             DropdownMenuItem(
                               value: 'app',
-                              child: Text('Somente App Mobile', style: TextStyle(fontSize: 13)),
+                              child: Text(
+                                'Somente App Mobile',
+                                style: TextStyle(fontSize: 13),
+                              ),
                             ),
                           ],
                           onChanged: (val) {
@@ -551,429 +571,431 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                       ),
                     )
                   : secoesFiltradas.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Nenhuma seção promocional encontrada.',
-                            style: TextStyle(
-                              color: Color(0xFF94A3B8),
-                              fontSize: 15,
-                            ),
+                  ? const Center(
+                      child: Text(
+                        'Nenhuma seção promocional encontrada.',
+                        style: TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 15,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: secoesFiltradas.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                      itemBuilder: (context, index) {
+                        final s = Map<String, dynamic>.from(
+                          secoesFiltradas[index],
+                        );
+                        final int id =
+                            int.tryParse(s['id']?.toString() ?? '0') ?? 0;
+                        final String titulo = s['titulo'] ?? 'Seção';
+                        final String tipo = s['tipo'] ?? 'livre';
+                        final String canal = (s['canal'] ?? 'ambos')
+                            .toString()
+                            .trim()
+                            .toLowerCase();
+                        final int ordem =
+                            int.tryParse(s['ordem']?.toString() ?? '0') ?? 0;
+                        final bool ativa = s['ativa'] ?? true;
+                        final bool atualizando = _atualizandoStatusIds.contains(
+                          id,
+                        );
+
+                        final bool ehTematica =
+                            tipo == 'campanha_tematica' ||
+                            tipo == 'black_friday';
+                        final bool ehBanner =
+                            tipo == 'banner_com_titulo' ||
+                            tipo == 'banner_secundario';
+                        final bool ehCarrosselVertical =
+                            tipo == 'carrossel_vertical';
+                        final bool semProdutos =
+                            tipo == 'departamentos' ||
+                            ehBanner ||
+                            ehCarrosselVertical;
+
+                        final List<dynamic> cardsImagem =
+                            (s['cards_imagem'] is List)
+                            ? s['cards_imagem']
+                            : [];
+
+                        final String? acaoTipo = s['acao_tipo']?.toString();
+                        final String? acaoValor = s['acao_valor']?.toString();
+
+                        final Color corIconeFundo = ehTematica
+                            ? _parseHex(
+                                s['cor_fundo']?.toString(),
+                                const Color(0xFF111827),
+                              )
+                            : ehCarrosselVertical
+                            ? const Color(0xFFECFDF5)
+                            : const Color(0xFFEFF6FF);
+
+                        final Color corIconeFrente = ehTematica
+                            ? _parseHex(
+                                s['cor_destaque']?.toString(),
+                                const Color(0xFFFACC15),
+                              )
+                            : ehCarrosselVertical
+                            ? const Color(0xFF047857)
+                            : const Color(0xFF1E3A8A);
+
+                        final String labelCanal = canal == 'site'
+                            ? 'SOMENTE SITE WEB'
+                            : canal == 'app'
+                            ? 'SOMENTE APP MOBILE'
+                            : 'APP + SITE';
+                        final Color bgCanal = canal == 'site'
+                            ? const Color(0xFFF3E8FF)
+                            : canal == 'app'
+                            ? const Color(0xFFCCFBF1)
+                            : const Color(0xFFE0F2FE);
+                        final Color txtCanal = canal == 'site'
+                            ? const Color(0xFF6B21A8)
+                            : canal == 'app'
+                            ? const Color(0xFF115E59)
+                            : const Color(0xFF075985);
+
+                        List prodsVinculados = s['produtos'] ?? [];
+                        int qtdProds = prodsVinculados.length;
+
+                        String nomesProdutos = prodsVinculados.isNotEmpty
+                            ? prodsVinculados
+                                  .map((p) => p['nome']?.toString() ?? '')
+                                  .where((n) => n.isNotEmpty)
+                                  .join(', ')
+                            : 'Nenhum produto vinculado';
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
                           ),
-                        )
-                      : ListView.separated(
-                          itemCount: secoesFiltradas.length,
-                          separatorBuilder: (context, index) => const Divider(
-                            height: 1,
-                            color: Color(0xFFF1F5F9),
-                          ),
-                          itemBuilder: (context, index) {
-                            final s = Map<String, dynamic>.from(
-                              secoesFiltradas[index],
-                            );
-                            final int id =
-                                int.tryParse(s['id']?.toString() ?? '0') ?? 0;
-                            final String titulo = s['titulo'] ?? 'Seção';
-                            final String tipo = s['tipo'] ?? 'livre';
-                            final String canal = (s['canal'] ?? 'ambos')
-                                .toString()
-                                .trim()
-                                .toLowerCase();
-                            final int ordem =
-                                int.tryParse(s['ordem']?.toString() ?? '0') ??
-                                    0;
-                            final bool ativa = s['ativa'] ?? true;
-                            final bool atualizando =
-                                _atualizandoStatusIds.contains(id);
-
-                            final bool ehTematica =
-                                tipo == 'campanha_tematica' ||
-                                    tipo == 'black_friday';
-                            final bool ehBanner =
-                                tipo == 'banner_com_titulo' ||
-                                    tipo == 'banner_secundario';
-                            final bool semProdutos =
-                                tipo == 'departamentos' || ehBanner;
-
-                            final String? acaoTipo =
-                                s['acao_tipo']?.toString();
-                            final String? acaoValor =
-                                s['acao_valor']?.toString();
-
-                            final Color corIconeFundo = ehTematica
-                                ? _parseHex(
-                                    s['cor_fundo']?.toString(),
-                                    const Color(0xFF111827),
-                                  )
-                                : const Color(0xFFEFF6FF);
-
-                            final Color corIconeFrente = ehTematica
-                                ? _parseHex(
-                                    s['cor_destaque']?.toString(),
-                                    const Color(0xFFFACC15),
-                                  )
-                                : const Color(0xFF1E3A8A);
-
-                            final String labelCanal = canal == 'site'
-                                ? 'SOMENTE SITE WEB'
-                                : canal == 'app'
-                                    ? 'SOMENTE APP MOBILE'
-                                    : 'APP + SITE';
-                            final Color bgCanal = canal == 'site'
-                                ? const Color(0xFFF3E8FF)
-                                : canal == 'app'
-                                    ? const Color(0xFFCCFBF1)
-                                    : const Color(0xFFE0F2FE);
-                            final Color txtCanal = canal == 'site'
-                                ? const Color(0xFF6B21A8)
-                                : canal == 'app'
-                                    ? const Color(0xFF115E59)
-                                    : const Color(0xFF075985);
-
-                            List prodsVinculados = s['produtos'] ?? [];
-                            int qtdProds = prodsVinculados.length;
-
-                            String nomesProdutos = prodsVinculados.isNotEmpty
-                                ? prodsVinculados
-                                    .map((p) => p['nome']?.toString() ?? '')
-                                    .where((n) => n.isNotEmpty)
-                                    .join(', ')
-                                : 'Nenhum produto vinculado';
-
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: corIconeFundo,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: ehTematica
-                                            ? corIconeFrente
-                                            : const Color(0xFFBFDBFE),
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      ehTematica
-                                          ? Icons.local_fire_department_rounded
-                                          : ehBanner
-                                              ? Icons.image_rounded
-                                              : Icons.grid_view_rounded,
-                                      color: corIconeFrente,
-                                      size: 22,
-                                    ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: corIconeFundo,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: ehTematica
+                                        ? corIconeFrente
+                                        : ehCarrosselVertical
+                                        ? const Color(0xFFA7F3D0)
+                                        : const Color(0xFFBFDBFE),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                ),
+                                child: Icon(
+                                  ehTematica
+                                      ? Icons.local_fire_department_rounded
+                                      : ehCarrosselVertical
+                                      ? Icons.view_carousel_rounded
+                                      : ehBanner
+                                      ? Icons.image_rounded
+                                      : Icons.grid_view_rounded,
+                                  color: corIconeFrente,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      titulo,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
                                       children: [
-                                        Text(
-                                          titulo,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14,
-                                            color: Color(0xFF1E293B),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                          decoration: BoxDecoration(
+                                            color: bgCanal,
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            labelCanal,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: txtCanal,
+                                            ),
+                                          ),
                                         ),
-                                        const SizedBox(height: 4),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 4,
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: bgCanal,
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                labelCanal,
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: txtCanal,
-                                                ),
-                                              ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF1F5F9),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
                                             ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF1F5F9),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                'Ordem: $ordem',
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Color(0xFF475569),
-                                                ),
-                                              ),
-                                            ),
-                                            if (!semProdutos)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 6,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFEFF6FF),
-                                                  borderRadius:
-                                                      BorderRadius.circular(4),
-                                                ),
-                                                child: Text(
-                                                  '$qtdProds produtos',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Color(0xFF1E3A8A),
-                                                  ),
-                                                ),
-                                              ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: ehTematica
-                                                    ? corIconeFundo
-                                                    : const Color(0xFFF8FAFC),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                                border: Border.all(
-                                                  color: ehTematica
-                                                      ? corIconeFrente
-                                                      : const Color(0xFFE2E8F0),
-                                                ),
-                                              ),
-                                              child: Text(
-                                                ehTematica
-                                                    ? 'Temática: ${(s['badge_texto'] ?? 'Campanha').toString()}'
-                                                    : 'Tipo: $tipo',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: ehTematica
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                  color: ehTematica
-                                                      ? corIconeFrente
-                                                      : const Color(0xFF64748B),
-                                                ),
-                                              ),
-                                            ),
-                                            if (ehBanner &&
-                                                acaoTipo != null &&
-                                                acaoTipo.isNotEmpty)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 6,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFFEF3C7),
-                                                  borderRadius:
-                                                      BorderRadius.circular(4),
-                                                  border: Border.all(
-                                                    color:
-                                                        const Color(0xFFFCD34D),
-                                                  ),
-                                                ),
-                                                child: Text(
-                                                  acaoTipo == 'categoria'
-                                                      ? 'Clique: ${acaoValor ?? 'Categoria'}'
-                                                      : 'Clique: Clube Box Prime',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Color(0xFFB45309),
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        if (!semProdutos) ...[
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            'Itens: $nomesProdutos',
+                                          ),
+                                          child: Text(
+                                            'Ordem: $ordem',
                                             style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xFF64748B),
-                                              fontStyle: FontStyle.italic,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF475569),
                                             ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ],
-                                        const SizedBox(height: 8),
+                                        ),
+                                        if (ehCarrosselVertical)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFECFDF5),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              '${cardsImagem.length} cards verticais',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF047857),
+                                              ),
+                                            ),
+                                          ),
+                                        if (!semProdutos)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFEFF6FF),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              '$qtdProds produtos',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF1E3A8A),
+                                              ),
+                                            ),
+                                          ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: ehTematica
+                                                ? corIconeFundo
+                                                : const Color(0xFFF8FAFC),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                            border: Border.all(
+                                              color: ehTematica
+                                                  ? corIconeFrente
+                                                  : const Color(0xFFE2E8F0),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            ehTematica
+                                                ? 'Temática: ${(s['badge_texto'] ?? 'Campanha').toString()}'
+                                                : 'Tipo: $tipo',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: ehTematica
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              color: ehTematica
+                                                  ? corIconeFrente
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ),
+                                        if (ehBanner &&
+                                            acaoTipo != null &&
+                                            acaoTipo.isNotEmpty)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFEF3C7),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color: const Color(0xFFFCD34D),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              acaoTipo == 'categoria'
+                                                  ? 'Clique: ${acaoValor ?? 'Categoria'}'
+                                                  : 'Clique: Clube Box Prime',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFFB45309),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    if (!semProdutos) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Itens: $nomesProdutos',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF64748B),
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
                                         Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                SizedBox(
-                                                  height: 24,
-                                                  child: Transform.scale(
-                                                    scale: 0.78,
-                                                    alignment:
-                                                        Alignment.centerLeft,
-                                                    child: Switch(
-                                                      value: ativa,
-                                                      activeColor:
-                                                          const Color(
-                                                        0xFF10B981,
-                                                      ),
-                                                      materialTapTargetSize:
-                                                          MaterialTapTargetSize
-                                                              .shrinkWrap,
-                                                      onChanged: atualizando
-                                                          ? null
-                                                          : (val) =>
-                                                              _alternarStatusSecao(
-                                                                secoesFiltradas[
-                                                                    index],
-                                                                val,
-                                                              ),
-                                                    ),
+                                            SizedBox(
+                                              height: 24,
+                                              child: Transform.scale(
+                                                scale: 0.78,
+                                                alignment: Alignment.centerLeft,
+                                                child: Switch(
+                                                  value: ativa,
+                                                  activeColor: const Color(
+                                                    0xFF10B981,
                                                   ),
+                                                  materialTapTargetSize:
+                                                      MaterialTapTargetSize
+                                                          .shrinkWrap,
+                                                  onChanged: atualizando
+                                                      ? null
+                                                      : (
+                                                          val,
+                                                        ) => _alternarStatusSecao(
+                                                          secoesFiltradas[index],
+                                                          val,
+                                                        ),
                                                 ),
-                                                Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
+                                              ),
+                                            ),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
                                                     horizontal: 8,
                                                     vertical: 3,
                                                   ),
-                                                  decoration: BoxDecoration(
-                                                    color: ativa
-                                                        ? const Color(
-                                                            0xFFECFDF5,
-                                                          )
-                                                        : const Color(
-                                                            0xFFFEF2F2,
-                                                          ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                      6,
-                                                    ),
-                                                    border: Border.all(
-                                                      color: ativa
-                                                          ? const Color(
-                                                              0xFFA7F3D0,
-                                                            )
-                                                          : const Color(
-                                                              0xFFFCA5A5,
-                                                            ),
-                                                    ),
-                                                  ),
-                                                  child: Text(
-                                                    ativa ? 'Ativa' : 'Inativa',
-                                                    style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: ativa
-                                                          ? const Color(
-                                                              0xFF047857,
-                                                            )
-                                                          : const Color(
-                                                              0xFFB91C1C,
-                                                            ),
-                                                      fontSize: 10,
-                                                    ),
-                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: ativa
+                                                    ? const Color(0xFFECFDF5)
+                                                    : const Color(0xFFFEF2F2),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: ativa
+                                                      ? const Color(0xFFA7F3D0)
+                                                      : const Color(0xFFFCA5A5),
                                                 ),
-                                              ],
+                                              ),
+                                              child: Text(
+                                                ativa ? 'Ativa' : 'Inativa',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: ativa
+                                                      ? const Color(0xFF047857)
+                                                      : const Color(0xFFB91C1C),
+                                                  fontSize: 10,
+                                                ),
+                                              ),
                                             ),
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                SizedBox(
-                                                  height: 28,
-                                                  width: 28,
-                                                  child: IconButton(
-                                                    style: IconButton.styleFrom(
-                                                      backgroundColor:
-                                                          const Color(
-                                                        0xFFEFF6FF,
-                                                      ),
-                                                      padding: EdgeInsets.zero,
-                                                    ),
-                                                    icon: const Icon(
-                                                      Icons.edit_outlined,
-                                                      color: Color(0xFF1E3A8A),
-                                                      size: 15,
-                                                    ),
-                                                    tooltip: 'Editar',
-                                                    onPressed: () =>
-                                                        _exibirFormularioSecao(
-                                                      s,
-                                                    ),
+                                          ],
+                                        ),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SizedBox(
+                                              height: 28,
+                                              width: 28,
+                                              child: IconButton(
+                                                style: IconButton.styleFrom(
+                                                  backgroundColor: const Color(
+                                                    0xFFEFF6FF,
                                                   ),
+                                                  padding: EdgeInsets.zero,
                                                 ),
-                                                const SizedBox(width: 8),
-                                                SizedBox(
-                                                  height: 28,
-                                                  width: 28,
-                                                  child: IconButton(
-                                                    style: IconButton.styleFrom(
-                                                      backgroundColor:
-                                                          const Color(
-                                                        0xFFFEF2F2,
-                                                      ),
-                                                      padding: EdgeInsets.zero,
-                                                    ),
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .delete_outline_rounded,
-                                                      color: Color(0xFFEF4444),
-                                                      size: 15,
-                                                    ),
-                                                    tooltip: 'Excluir',
-                                                    onPressed: () =>
-                                                        _deletarSecao(
-                                                      id,
-                                                      titulo,
-                                                    ),
+                                                icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                  color: Color(0xFF1E3A8A),
+                                                  size: 15,
+                                                ),
+                                                tooltip: 'Editar',
+                                                onPressed: () =>
+                                                    _exibirFormularioSecao(s),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            SizedBox(
+                                              height: 28,
+                                              width: 28,
+                                              child: IconButton(
+                                                style: IconButton.styleFrom(
+                                                  backgroundColor: const Color(
+                                                    0xFFFEF2F2,
                                                   ),
+                                                  padding: EdgeInsets.zero,
                                                 ),
-                                              ],
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  color: Color(0xFFEF4444),
+                                                  size: 15,
+                                                ),
+                                                tooltip: 'Excluir',
+                                                onPressed: () =>
+                                                    _deletarSecao(id, titulo),
+                                              ),
                                             ),
                                           ],
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            );
-                          },
-                        ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
             ),
           ),
         ],
@@ -1111,6 +1133,28 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
   }
 }
 
+class _CardVerticalItemControllers {
+  final TextEditingController imagemUrlCtrl;
+  final TextEditingController tituloCtrl;
+  final TextEditingController acaoValorCtrl;
+  String? acaoTipo;
+
+  _CardVerticalItemControllers({
+    String imagemUrl = '',
+    String titulo = '',
+    this.acaoTipo,
+    String acaoValor = '',
+  }) : imagemUrlCtrl = TextEditingController(text: imagemUrl),
+       tituloCtrl = TextEditingController(text: titulo),
+       acaoValorCtrl = TextEditingController(text: acaoValor);
+
+  void dispose() {
+    imagemUrlCtrl.dispose();
+    tituloCtrl.dispose();
+    acaoValorCtrl.dispose();
+  }
+}
+
 class _FormularioSecaoDialog extends StatefulWidget {
   final Map<String, dynamic>? secao;
   final List<dynamic> produtosLista;
@@ -1139,7 +1183,7 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
   late TextEditingController bannerUrlCtrl;
   late TextEditingController acaoValorCtrl;
 
-  // Controllers da Campanha Temática
+  // Controllers da Campanha Temática e Subtítulo
   late TextEditingController subtituloCtrl;
   late TextEditingController badgeTextoCtrl;
   late TextEditingController corFundoCtrl;
@@ -1148,6 +1192,9 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
   late TextEditingController corTextoCtrl;
   late TextEditingController bannerTopoUrlCtrl;
   DateTime? dataFimSelecionada;
+
+  // Lista dinâmica dos cards verticais
+  late List<_CardVerticalItemControllers> cardsVerticais;
 
   late String tipoSelecionado;
   late String canalSelecionado;
@@ -1161,6 +1208,10 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     {
       'value': 'campanha_tematica',
       'label': '🔥 Campanha Temática (Black Friday, Natal...)',
+    },
+    {
+      'value': 'carrossel_vertical',
+      'label': '🖼️ Carrossel de Cards Verticais (Imagens)',
     },
     {'value': 'livre', 'label': 'Seção Livre / Curadoria'},
     {'value': 'ofertas_clube', 'label': 'Ofertas do Clube Prime'},
@@ -1180,16 +1231,19 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
       text: secao?['banner_url'] ?? secao?['imagem_url'] ?? '',
     );
 
-    final String canalBanco =
-        (secao?['canal'] ?? 'ambos').toString().trim().toLowerCase();
-    canalSelecionado =
-        ['ambos', 'site', 'app'].contains(canalBanco) ? canalBanco : 'ambos';
+    final String canalBanco = (secao?['canal'] ?? 'ambos')
+        .toString()
+        .trim()
+        .toLowerCase();
+    canalSelecionado = ['ambos', 'site', 'app'].contains(canalBanco)
+        ? canalBanco
+        : 'ambos';
 
     final String? acaoBruta = secao?['acao_tipo']?.toString().trim();
     acaoTipoSelecionado =
         (acaoBruta == 'categoria' || acaoBruta == 'clube_prime')
-            ? acaoBruta
-            : null;
+        ? acaoBruta
+        : null;
     acaoValorCtrl = TextEditingController(
       text: secao?['acao_valor']?.toString() ?? '',
     );
@@ -1219,6 +1273,35 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
       dataFimSelecionada = DateTime.tryParse(secao['data_fim'].toString());
     }
 
+    // Inicializa lista de cards verticais existentes (se houver)
+    final dynamic rawCards = secao?['cards_imagem'];
+    List<dynamic> listaCardsBanco = [];
+    if (rawCards is List) {
+      listaCardsBanco = rawCards;
+    } else if (rawCards is String && rawCards.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawCards);
+        if (decoded is List) listaCardsBanco = decoded;
+      } catch (_) {}
+    }
+
+    cardsVerticais = listaCardsBanco.map((item) {
+      final map = item is Map
+          ? Map<String, dynamic>.from(item)
+          : <String, dynamic>{};
+      final String? acaoBrutaCard = map['acao_tipo']?.toString().trim();
+      final String? acaoValida =
+          ['categoria', 'produto', 'clube_prime'].contains(acaoBrutaCard)
+          ? acaoBrutaCard
+          : null;
+      return _CardVerticalItemControllers(
+        imagemUrl: map['imagem_url']?.toString() ?? '',
+        titulo: map['titulo']?.toString() ?? '',
+        acaoTipo: acaoValida,
+        acaoValor: map['acao_valor']?.toString() ?? '',
+      );
+    }).toList();
+
     String tipoBanco = secao?['tipo'] ?? 'livre';
     if (tipoBanco == 'black_friday') {
       tipoBanco = 'campanha_tematica';
@@ -1235,6 +1318,10 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     tipoSelecionado = tiposDisponiveis.any((t) => t['value'] == tipoBanco)
         ? tipoBanco
         : 'livre';
+
+    if (tipoSelecionado == 'carrossel_vertical' && cardsVerticais.isEmpty) {
+      cardsVerticais.add(_CardVerticalItemControllers());
+    }
 
     ativa = secao?['ativa'] ?? true;
 
@@ -1262,7 +1349,32 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     corDestaqueCtrl.dispose();
     corTextoCtrl.dispose();
     bannerTopoUrlCtrl.dispose();
+    for (final card in cardsVerticais) {
+      card.dispose();
+    }
     super.dispose();
+  }
+
+  void _adicionarCardVertical() {
+    setState(() {
+      cardsVerticais.add(_CardVerticalItemControllers());
+    });
+  }
+
+  void _removerCardVertical(int index) {
+    setState(() {
+      final removido = cardsVerticais.removeAt(index);
+      removido.dispose();
+    });
+  }
+
+  void _moverCardVertical(int index, int direcao) {
+    final novoIndex = index + direcao;
+    if (novoIndex < 0 || novoIndex >= cardsVerticais.length) return;
+    setState(() {
+      final item = cardsVerticais.removeAt(index);
+      cardsVerticais.insert(novoIndex, item);
+    });
   }
 
   Color _parseHex(String hex, Color fallback) {
@@ -1357,6 +1469,41 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
       return;
     }
 
+    final bool ehCarrosselVertical = tipoSelecionado == 'carrossel_vertical';
+    List<dynamic>? cardsPayload;
+
+    if (ehCarrosselVertical) {
+      if (cardsVerticais.isEmpty) {
+        widget.onError(
+          'Adicione pelo menos 1 card vertical com imagem na seção.',
+        );
+        return;
+      }
+
+      cardsPayload = [];
+      for (int i = 0; i < cardsVerticais.length; i++) {
+        final c = cardsVerticais[i];
+        final url = c.imagemUrlCtrl.text.trim();
+        if (url.isEmpty) {
+          widget.onError('Informe a URL da imagem do Card #${i + 1}.');
+          return;
+        }
+        if ((c.acaoTipo == 'categoria' || c.acaoTipo == 'produto') &&
+            c.acaoValorCtrl.text.trim().isEmpty) {
+          widget.onError('Preencha o destino do clique no Card #${i + 1}.');
+          return;
+        }
+        cardsPayload.add({
+          "imagem_url": url,
+          "titulo": c.tituloCtrl.text.trim(),
+          "acao_tipo": c.acaoTipo,
+          "acao_valor": (c.acaoTipo == 'categoria' || c.acaoTipo == 'produto')
+              ? c.acaoValorCtrl.text.trim()
+              : null,
+        });
+      }
+    }
+
     setState(() => salvando = true);
 
     final isEdicao = widget.secao != null;
@@ -1374,7 +1521,9 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
       "acao_valor": (ehBanner && acaoTipoSelecionado == 'categoria')
           ? acaoValorCtrl.text.trim()
           : null,
-      "subtitulo": ehTematica && subtituloCtrl.text.trim().isNotEmpty
+      "subtitulo":
+          (ehTematica || ehCarrosselVertical) &&
+              subtituloCtrl.text.trim().isNotEmpty
           ? subtituloCtrl.text.trim()
           : null,
       "badge_texto": ehTematica && badgeTextoCtrl.text.trim().isNotEmpty
@@ -1385,22 +1534,25 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
           : null,
       "cor_fundo_secundaria":
           ehTematica && corFundoSecCtrl.text.trim().isNotEmpty
-              ? corFundoSecCtrl.text.trim()
-              : null,
+          ? corFundoSecCtrl.text.trim()
+          : null,
       "cor_destaque": ehTematica && corDestaqueCtrl.text.trim().isNotEmpty
           ? corDestaqueCtrl.text.trim()
           : null,
       "cor_texto": ehTematica && corTextoCtrl.text.trim().isNotEmpty
           ? corTextoCtrl.text.trim()
           : null,
-      "banner_topo_url":
-          ehTematica && bannerTopoUrlCtrl.text.trim().isNotEmpty
-              ? bannerTopoUrlCtrl.text.trim()
-              : null,
+      "banner_topo_url": ehTematica && bannerTopoUrlCtrl.text.trim().isNotEmpty
+          ? bannerTopoUrlCtrl.text.trim()
+          : null,
       "data_fim": ehTematica && dataFimSelecionada != null
           ? dataFimSelecionada!.toIso8601String()
           : null,
-      "produto_ids": (tipoSelecionado == 'departamentos' || ehBanner)
+      "cards_imagem": ehCarrosselVertical ? cardsPayload : null,
+      "produto_ids":
+          (tipoSelecionado == 'departamentos' ||
+              ehBanner ||
+              ehCarrosselVertical)
           ? []
           : produtosSelecionados.toList(),
     };
@@ -1462,10 +1614,427 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
     );
   }
 
+  Widget _buildConstrutorCardsVerticais() {
+    final Map<String, String> mapaProdutosUnicos = {};
+    for (final p in widget.produtosLista) {
+      final idStr = p['id']?.toString() ?? '';
+      final nomeStr = p['nome']?.toString() ?? '';
+      if (idStr.isNotEmpty &&
+          nomeStr.isNotEmpty &&
+          !mapaProdutosUnicos.containsKey(idStr)) {
+        mapaProdutosUnicos[idStr] = '$nomeStr (ID: $idStr)';
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 24),
+        TextField(
+          controller: subtituloCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Subtítulo da Seção (Opcional)',
+            hintText: 'Ex: Confira nossas campanhas e seleções especiais',
+            border: OutlineInputBorder(),
+            isDense: true,
+            prefixIcon: Icon(Icons.short_text_rounded),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Cards Verticais do Carrossel',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  Text(
+                    'Altura igual ao banner principal (proporção sugerida 2:3 — ex: 600x920px).',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                elevation: 0,
+              ),
+              onPressed: _adicionarCardVertical,
+              icon: const Icon(
+                Icons.add_photo_alternate_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+              label: const Text(
+                'Adicionar Card',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (cardsVerticais.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.view_carousel_outlined,
+                  color: Color(0xFF94A3B8),
+                  size: 32,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Nenhum card vertical adicionado ainda.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _adicionarCardVertical,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Adicionar primeiro card'),
+                ),
+              ],
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: cardsVerticais.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final card = cardsVerticais[index];
+              final urlAtual = card.imagemUrlCtrl.text.trim();
+              final valorDestinoAtual = card.acaoValorCtrl.text.trim();
+
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E3A8A),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Card #${index + 1}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Mover para cima',
+                          icon: const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 18,
+                          ),
+                          onPressed: index > 0
+                              ? () => _moverCardVertical(index, -1)
+                              : null,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        IconButton(
+                          tooltip: 'Mover para baixo',
+                          icon: const Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 18,
+                          ),
+                          onPressed: index < cardsVerticais.length - 1
+                              ? () => _moverCardVertical(index, 1)
+                              : null,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        IconButton(
+                          tooltip: 'Remover card',
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: Color(0xFFEF4444),
+                            size: 19,
+                          ),
+                          onPressed: () => _removerCardVertical(index),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Pré-visualização vertical (2:3)
+                        Container(
+                          width: 68,
+                          height: 104,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: urlAtual.isNotEmpty
+                              ? Image.network(
+                                  urlAtual,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Center(
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      color: Color(0xFF94A3B8),
+                                      size: 22,
+                                    ),
+                                  ),
+                                )
+                              : const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.crop_portrait_rounded,
+                                      color: Color(0xFF94A3B8),
+                                      size: 22,
+                                    ),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      '2:3',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              TextField(
+                                controller: card.imagemUrlCtrl,
+                                onChanged: (_) => setState(() {}),
+                                decoration: const InputDecoration(
+                                  labelText: 'URL da Imagem Vertical *',
+                                  hintText: 'https://.../card-vertical.jpg',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                  prefixIcon: Icon(
+                                    Icons.link_rounded,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: card.tituloCtrl,
+                                decoration: const InputDecoration(
+                                  labelText:
+                                      'Título / Legenda sobreposta (Opcional)',
+                                  hintText: 'Ex: Vinhos & Espumantes',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                  prefixIcon: Icon(
+                                    Icons.text_fields_rounded,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String?>(
+                            value: card.acaoTipo,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Ação ao Clicar',
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                              prefixIcon: Icon(
+                                Icons.touch_app_rounded,
+                                size: 18,
+                              ),
+                            ),
+                            items: const [
+                              DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text(
+                                  'Sem Ação (Informativo)',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              DropdownMenuItem<String?>(
+                                value: 'categoria',
+                                child: Text(
+                                  'Abrir Categoria',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              DropdownMenuItem<String?>(
+                                value: 'produto',
+                                child: Text(
+                                  'Abrir Produto',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              DropdownMenuItem<String?>(
+                                value: 'clube_prime',
+                                child: Text(
+                                  'Abrir Clube Box Prime',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                            onChanged: (val) {
+                              setState(() {
+                                card.acaoTipo = val;
+                                if (val != 'categoria' && val != 'produto') {
+                                  card.acaoValorCtrl.clear();
+                                }
+                              });
+                            },
+                          ),
+                        ),
+                        if (card.acaoTipo == 'categoria') ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 3,
+                            child: TextField(
+                              controller: card.acaoValorCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Nome da Categoria *',
+                                hintText: 'Ex: Bebidas, Hortifrúti',
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (card.acaoTipo == 'produto') ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 3,
+                            child: mapaProdutosUnicos.isNotEmpty
+                                ? DropdownButtonFormField<String?>(
+                                    value:
+                                        mapaProdutosUnicos.containsKey(
+                                          valorDestinoAtual,
+                                        )
+                                        ? valorDestinoAtual
+                                        : null,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Selecione o Produto *',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      border: OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                    items: mapaProdutosUnicos.entries
+                                        .map(
+                                          (entry) => DropdownMenuItem<String?>(
+                                            value: entry.key,
+                                            child: Text(
+                                              entry.value,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (val) {
+                                      setState(() {
+                                        card.acaoValorCtrl.text = val ?? '';
+                                      });
+                                    },
+                                  )
+                                : TextField(
+                                    controller: card.acaoValorCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'ID ou Nome do Produto *',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      border: OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEdicao = widget.secao != null;
     final bool ehTematica = tipoSelecionado == 'campanha_tematica';
+    final bool ehCarrosselVertical = tipoSelecionado == 'carrossel_vertical';
 
     final prodsFiltradosModal = widget.produtosLista.where((p) {
       if (buscaProdutoModal.isEmpty) return true;
@@ -1473,12 +2042,18 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
       return nome.contains(buscaProdutoModal.toLowerCase());
     }).toList();
 
-    final Color previewFundo =
-        _parseHex(corFundoCtrl.text, const Color(0xFF0F172A));
-    final Color previewFundoSec =
-        _parseHex(corFundoSecCtrl.text, const Color(0xFF1E293B));
-    final Color previewDestaque =
-        _parseHex(corDestaqueCtrl.text, const Color(0xFFFACC15));
+    final Color previewFundo = _parseHex(
+      corFundoCtrl.text,
+      const Color(0xFF0F172A),
+    );
+    final Color previewFundoSec = _parseHex(
+      corFundoSecCtrl.text,
+      const Color(0xFF1E293B),
+    );
+    final Color previewDestaque = _parseHex(
+      corDestaqueCtrl.text,
+      const Color(0xFFFACC15),
+    );
     final Color previewTexto = _parseHex(corTextoCtrl.text, Colors.white);
 
     return AlertDialog(
@@ -1492,10 +2067,10 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
       ),
       content: Container(
         constraints: BoxConstraints(
-          maxWidth: 680,
-          maxHeight: MediaQuery.of(context).size.height * 0.78,
+          maxWidth: 720,
+          maxHeight: MediaQuery.of(context).size.height * 0.82,
         ),
-        width: MediaQuery.of(context).size.width * 0.9,
+        width: MediaQuery.of(context).size.width * 0.92,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1505,7 +2080,7 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   labelText: 'Título da Seção *',
-                  hintText: 'Ex: BLACK FRIDAY BOX SMART, Kits de Churrasco',
+                  hintText: 'Ex: BLACK FRIDAY BOX SMART, Especiais da Semana',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.title_rounded),
                 ),
@@ -1534,7 +2109,17 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                         );
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => tipoSelecionado = val);
+                        if (val != null) {
+                          setState(() {
+                            tipoSelecionado = val;
+                            if (val == 'carrossel_vertical' &&
+                                cardsVerticais.isEmpty) {
+                              cardsVerticais.add(
+                                _CardVerticalItemControllers(),
+                              );
+                            }
+                          });
+                        }
                       },
                     ),
                   ),
@@ -1590,6 +2175,11 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                 onChanged: (val) => setState(() => ativa = val),
                 contentPadding: EdgeInsets.zero,
               ),
+
+              // ============================================================
+              // CONSTRUTOR VISUAL DE CARDS VERTICAIS
+              // ============================================================
+              if (ehCarrosselVertical) _buildConstrutorCardsVerticais(),
 
               // ============================================================
               // CONFIGURAÇÕES VISUAIS DA CAMPANHA TEMÁTICA
@@ -1671,7 +2261,8 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                       ),
                       onPressed: () => _aplicarPresetTematico(
                         tituloPadrao: 'FIM DE SEMANA DO CHURRASCO',
-                        subtituloPadrao: 'Cortes selecionados e bebidas geladas',
+                        subtituloPadrao:
+                            'Cortes selecionados e bebidas geladas',
                         badge: 'CHURRASCO',
                         fundo: '#431407',
                         fundoSec: '#7C2D12',
@@ -1830,9 +2421,7 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                       child: _buildCampoCor('Cor Destaque', corDestaqueCtrl),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildCampoCor('Cor Texto', corTextoCtrl),
-                    ),
+                    Expanded(child: _buildCampoCor('Cor Texto', corTextoCtrl)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1951,7 +2540,8 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
               ],
 
               if (tipoSelecionado != 'departamentos' &&
-                  tipoSelecionado != 'banner_com_titulo') ...[
+                  tipoSelecionado != 'banner_com_titulo' &&
+                  !ehCarrosselVertical) ...[
                 const Divider(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2024,9 +2614,11 @@ class _FormularioSecaoDialogState extends State<_FormularioSecaoDialog> {
                             final p = prodsFiltradosModal[index];
                             final int pId =
                                 int.tryParse(p['id'].toString()) ?? 0;
-                            final bool marcado =
-                                produtosSelecionados.contains(pId);
-                            final double preco = double.tryParse(
+                            final bool marcado = produtosSelecionados.contains(
+                              pId,
+                            );
+                            final double preco =
+                                double.tryParse(
                                   p['preco']?.toString() ?? '0',
                                 ) ??
                                 0.0;
