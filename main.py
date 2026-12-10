@@ -2675,7 +2675,16 @@ def listar_pedidos_cliente(
             "valor_total": float(p.total if p.total is not None else 0.0), # 👈 Adiciona essa chave para retrocompatibilidade com o app Flutter!
             "status": getattr(p, 'status', 'PENDENTE'),
             "endereco_entrega": getattr(p, 'endereco_entrega', None) or (p.cliente.endereco if p.cliente and hasattr(p.cliente, 'endereco') else None) or 'Endereço não informado',
+            "tipo_entrega": getattr(p, 'tipo_entrega', None),
+            "forma_pagamento": getattr(p, 'forma_pagamento', None),
             "data_criacao": p.data_criacao.isoformat() if p.data_criacao else None,
+            "data_inicio_separacao": p.data_inicio_separacao.isoformat() if getattr(p, 'data_inicio_separacao', None) else None,
+            "data_separado": p.data_separado.isoformat() if getattr(p, 'data_separado', None) else None,
+            "data_saiu_entrega": p.data_saiu_entrega.isoformat() if getattr(p, 'data_saiu_entrega', None) else None,
+            "data_concluido": p.data_concluido.isoformat() if getattr(p, 'data_concluido', None) else None,
+            "data_cancelado": p.data_cancelado.isoformat() if getattr(p, 'data_cancelado', None) else None,
+            "separado_por": getattr(p, 'separado_por', None),
+            "entregador_nome": getattr(p, 'entregador_nome', None),
             "itens": [
                 {
                     "produto_id": item.produto_id,
