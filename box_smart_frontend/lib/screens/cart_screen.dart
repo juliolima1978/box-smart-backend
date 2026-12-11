@@ -211,6 +211,9 @@ class _CartScreenState extends State<CartScreen> {
     if (nome.contains('banana')) return 150;
     //if (nome.contains('filé de frango')) return 100;
     if (nome.contains('frango inteiro')) return 2500;
+    if (nome.contains('peru sadia congelado') ||
+        nome.contains('peru congelado') ||
+        nome.contains('peru inteiro')) return 3800;
     if (nome.contains('goiaba')) return 350;
     if (nome.contains('francês')) return 50;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;

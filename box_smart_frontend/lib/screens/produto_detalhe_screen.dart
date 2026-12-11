@@ -40,17 +40,24 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     'Para churrasco',
   ];
 
+  final List<String> _opcoesPecaInteiraApenas = const [
+    'Peça inteira',
+  ];
+
+  List<String> get _opcoesCorteAtivas =>
+      _ehAveOuPecaInteiraLacrada ? _opcoesPecaInteiraApenas : _opcoesCortePadrao;
+
   @override
   void initState() {
     super.initState();
     final corteSalvo = CartObservacoesService.obterCorte(_produtoId);
     if (corteSalvo != null && corteSalvo.isNotEmpty) {
       _corteSelecionado = corteSalvo;
-      if (!_opcoesCortePadrao.contains(corteSalvo)) {
+      if (!_opcoesCorteAtivas.contains(corteSalvo)) {
         _corteCustomController.text = corteSalvo;
       }
     } else if (_ehProdutoAcougue) {
-      _corteSelecionado = _opcoesCortePadrao.first;
+      _corteSelecionado = _opcoesCorteAtivas.first;
     }
   }
 
@@ -195,6 +202,25 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     return palavrasBloqueadas.any((p) => nomeLower.contains(p));
   }
 
+  /// Identifica aves natalinas / congeladas lacradas que são vendidas apenas como peça inteira
+  bool get _ehAveOuPecaInteiraLacrada {
+    final prod = _produtoCompleto;
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
+
+    const palavrasPecaInteira = [
+      'peru',
+      'chester',
+      'fiesta',
+      'tender',
+      'ave natalina',
+      'ave temperada',
+      'frango inteiro',
+      'galinha inteira',
+    ];
+
+    return palavrasPecaInteira.any((p) => nome.contains(p));
+  }
+
   /// Detecta se o item é do Açougue para exibir o seletor de corte
   bool get _ehProdutoAcougue {
     final prod = _produtoCompleto;
@@ -249,6 +275,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       'carne',
       'bife',
       'frango',
+      'peru',
+      'chester',
+      'tender',
       'peito de frango',
       'coxa',
       'sobrecoxa',
@@ -351,8 +380,12 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     }
 
     if (nome.contains('banana')) return 150;
-    //if (nome.contains('filé de frango')) return 100;
     if (nome.contains('frango inteiro')) return 2500;
+    if (nome.contains('peru sadia congelado') ||
+        nome.contains('peru congelado') ||
+        nome.contains('peru inteiro')) {
+      return 3800;
+    }
     if (nome.contains('goiaba')) return 350;
     if (nome.contains('francês') || nome.contains('frances')) return 50;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
@@ -395,6 +428,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
   Widget _buildSeletorCorteAcougue() {
     if (!_ehProdutoAcougue) return const SizedBox.shrink();
 
+    final bool apenasPecaInteira = _ehAveOuPecaInteiraLacrada;
+    final List<String> opcoes = _opcoesCorteAtivas;
+
     return Container(
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(14),
@@ -406,17 +442,19 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(
-                Icons.content_cut_rounded,
+              const Icon(
+                Icons.check_circle_outline,
                 size: 18,
                 color: Color(0xFFDC2626),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Como você prefere o corte?',
-                style: TextStyle(
+                apenasPecaInteira
+                    ? 'Apresentação do produto'
+                    : 'Como você prefere o corte?',
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF991B1B),
@@ -425,15 +463,17 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Selecione uma opção para o açougueiro preparar seu pedido:',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
+          Text(
+            apenasPecaInteira
+                ? 'Produto congelado/embalado de fábrica como peça inteira:'
+                : 'Selecione uma opção para o açougueiro preparar seu pedido:',
+            style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: _opcoesCortePadrao.map((opcao) {
+            children: opcoes.map((opcao) {
               final bool selecionado = _corteSelecionado == opcao;
               return ChoiceChip(
                 label: Text(
@@ -445,6 +485,7 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                   ),
                 ),
                 selected: selecionado,
+                checkmarkColor: Colors.white,
                 selectedColor: const Color(0xFFDC2626),
                 backgroundColor: Colors.white,
                 side: BorderSide(
@@ -454,7 +495,11 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
                 ),
                 onSelected: (bool val) {
                   setState(() {
-                    _corteSelecionado = val ? opcao : null;
+                    if (apenasPecaInteira) {
+                      _corteSelecionado = 'Peça inteira';
+                    } else {
+                      _corteSelecionado = val ? opcao : null;
+                    }
                     if (val) _corteCustomController.clear();
                     _salvarCorteNosIds(_corteSelecionado);
                   });
@@ -462,36 +507,40 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _corteCustomController,
-            onChanged: (texto) {
-              setState(() {
-                _corteSelecionado = texto.trim().isEmpty ? null : texto.trim();
-                _salvarCorteNosIds(_corteSelecionado);
-              });
-            },
-            style: const TextStyle(fontSize: 12.5),
-            decoration: InputDecoration(
-              hintText: 'Outro corte ou obs. (ex: bifes finos, sem gordura...)',
-              hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFFCA5A5)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFFCA5A5)),
+          if (!apenasPecaInteira) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: _corteCustomController,
+              onChanged: (texto) {
+                setState(() {
+                  _corteSelecionado =
+                  texto.trim().isEmpty ? null : texto.trim();
+                  _salvarCorteNosIds(_corteSelecionado);
+                });
+              },
+              style: const TextStyle(fontSize: 12.5),
+              decoration: InputDecoration(
+                hintText:
+                'Outro corte ou obs. (ex: bifes finos, sem gordura...)',
+                hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Color(0xFFFCA5A5)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Color(0xFFFCA5A5)),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

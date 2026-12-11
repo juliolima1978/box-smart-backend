@@ -690,6 +690,9 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     if (nome.contains('banana')) return 150;
     //if (nome.contains('filé de frango')) return 100;
     if (nome.contains('frango inteiro')) return 2500;
+    if (nome.contains('peru sadia congelado') ||
+        nome.contains('peru congelado') ||
+        nome.contains('peru inteiro')) return 3800;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;
     if (nome.contains('francês') || nome.contains('frances')) return 50;
