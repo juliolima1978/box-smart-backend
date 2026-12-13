@@ -1821,6 +1821,46 @@ def obter_home(canal: str = "app", db: Session = Depends(get_db)):
         })
 
     tem_secao_departamentos = any((s.tipo or '').lower() == 'departamentos' for s in secoes)
+    if (getattr(s, 'tipo', None) or '').lower() == 'encarte_jornal':
+        config_encarte = {}
+        raw_cards = getattr(s, 'cards_json', None)
+        if raw_cards:
+            try:
+                parsed = json.loads(raw_cards)
+                if isinstance(parsed, list) and len(parsed) > 0 and isinstance(parsed[0], dict):
+                    config_encarte = parsed[0]
+                elif isinstance(parsed, dict):
+                    config_encarte = parsed
+            except Exception:
+                config_encarte = {}
+        prods_encarte = [
+            serializar_produto(p)
+            for p in (getattr(s, 'produtos', []) or [])
+            if getattr(p, 'ativo', True)
+        ]
+        data_fim_enc = getattr(s, 'data_fim', None)
+        data_fim_enc_iso = (
+            data_fim_enc.isoformat()
+            if hasattr(data_fim_enc, 'isoformat')
+            else (str(data_fim_enc) if data_fim_enc else None)
+        )
+        resultado.append({
+            "id": s.id,
+            "titulo": s.titulo or "Jornal de Ofertas",
+            "subtitulo": getattr(s, 'subtitulo', None),
+            "badge_texto": getattr(s, 'badge_texto', None),
+            "tipo": "encarte_jornal",
+            "ordem": getattr(s, 'ordem', 0),
+            "canal": getattr(s, 'canal', 'site') or 'site',
+            "banner_url": getattr(s, 'banner_url', None),
+            "banner_topo_url": getattr(s, 'banner_topo_url', None),
+            "cor_fundo": getattr(s, 'cor_fundo', None),
+            "cor_destaque": getattr(s, 'cor_destaque', None),
+            "data_fim": data_fim_enc_iso,
+            "config_encarte": config_encarte,
+            "produtos": prods_encarte,
+        })
+        continue
     if not tem_secao_departamentos:
         resultado.append({
             "id": 9992,
