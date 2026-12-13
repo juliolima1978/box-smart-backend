@@ -1793,6 +1793,8 @@ def obter_home(canal: str = "app", db: Session = Depends(get_db)):
     def visivel_no_canal(registro) -> bool:
         if canal_alvo == "todos":
             return True
+        if (getattr(registro, "tipo", None) or "").strip().lower() == "encarte_jornal":
+            return True
         valor_canal = (getattr(registro, "canal", None) or "ambos").strip().lower()
         return valor_canal in canais_permitidos
 
