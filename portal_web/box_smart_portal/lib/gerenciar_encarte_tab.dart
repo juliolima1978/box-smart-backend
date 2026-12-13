@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -25,8 +26,10 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
   int? _encarteSecaoId;
   bool _encarteAtivo = false;
 
+  final ScrollController _categoriasScrollCtrl = ScrollController();
+
   final TextEditingController _tituloCtrl = TextEditingController(
-    text: 'Jornal de Ofertas - Fim de Semana',
+    text: 'Jornal de Ofertas — Fim de Semana',
   );
   final TextEditingController _validadeCtrl = TextEditingController(
     text: 'Ofertas válidas enquanto durarem os estoques',
@@ -44,34 +47,34 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
   final Set<int> _produtosSelecionados = {};
   final Set<int> _produtosCapa = {};
 
-  final _temas = [
+  final List<dynamic> _temas = [
     {
       'chave': 'classico_tescarollo',
       'nome': 'Clássico Tescarollo',
       'sub': 'Verde Esmeralda & Dourado',
-      'corPrimaria': Color(0xFF1B5E20),
-      'corDestaque': Color(0xFFF59E0B),
+      'corPrimaria': const Color(0xFF1B5E20),
+      'corDestaque': const Color(0xFFF59E0B),
     },
     {
       'chave': 'quinta_verde',
       'nome': 'Quinta Verde / Hortifruti',
       'sub': 'Verde Folha & Lima',
-      'corPrimaria': Color(0xFF15803D),
-      'corDestaque': Color(0xFFBEF264),
+      'corPrimaria': const Color(0xFF15803D),
+      'corDestaque': const Color(0xFFBEF264),
     },
     {
       'chave': 'churrasco_brasa',
       'nome': 'Churrasco & Bebidas',
       'sub': 'Carvão Escuro & Vermelho Brasa',
-      'corPrimaria': Color(0xFF18181B),
-      'corDestaque': Color(0xFFDC2626),
+      'corPrimaria': const Color(0xFF18181B),
+      'corDestaque': const Color(0xFFDC2626),
     },
     {
       'chave': 'super_tabloide',
       'nome': 'Super Tabloide Ofertas',
       'sub': 'Vermelho Varejo & Amarelo',
-      'corPrimaria': Color(0xFFB91C1C),
-      'corDestaque': Color(0xFFFACC15),
+      'corPrimaria': const Color(0xFFB91C1C),
+      'corDestaque': const Color(0xFFFACC15),
     },
   ];
 
@@ -81,16 +84,39 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
     _carregarTudo();
   }
 
+  @override
+  void dispose() {
+    _categoriasScrollCtrl.dispose();
+    _tituloCtrl.dispose();
+    _validadeCtrl.dispose();
+    _badgeCtrl.dispose();
+    _bannerTopoCtrl.dispose();
+    _buscaCtrl.dispose();
+    super.dispose();
+  }
+
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ${widget.token}',
       };
 
+  Future<http.Response> _buscarProdutosApi() async {
+    final respBarra = await http.get(
+      Uri.parse('${widget.baseUrl}/api/produtos/'),
+      headers: _headers,
+    );
+    if (respBarra.statusCode == 200) return respBarra;
+    return http.get(
+      Uri.parse('${widget.baseUrl}/api/produtos'),
+      headers: _headers,
+    );
+  }
+
   Future<void> _carregarTudo() async {
     setState(() => _carregando = true);
     try {
       final resps = await Future.wait([
-        http.get(Uri.parse('${widget.baseUrl}/admin/produtos/'), headers: _headers),
+        _buscarProdutosApi(),
         http.get(Uri.parse('${widget.baseUrl}/admin/categorias/'), headers: _headers),
         http.get(Uri.parse('${widget.baseUrl}/admin/secoes/'), headers: _headers),
       ]);
@@ -102,19 +128,22 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
           final ativo = p['ativo'] ?? true;
           return ativo == true && img.startsWith('http');
         }).toList();
+      } else {
+        _aviso('Não foi possível carregar os produtos (${resps[0].statusCode}).', erro: true);
       }
 
       if (resps[1].statusCode == 200) {
         _categorias = jsonDecode(utf8.decode(resps[1].bodyBytes)) as List<dynamic>;
       }
 
+      bool carregouSelecaoSalva = false;
       if (resps[2].statusCode == 200) {
         final secoes = jsonDecode(utf8.decode(resps[2].bodyBytes)) as List<dynamic>;
         Map<String, dynamic>? encarte;
-        for (final item in secoes) {
-          if (item is Map &&
-              (item['tipo'] ?? '').toString().toLowerCase() == 'encarte_jornal') {
-            encarte = Map<String, dynamic>.from(item);
+        for (final s in secoes) {
+          if (s is Map<String, dynamic> &&
+              (s['tipo'] ?? '').toString().toLowerCase() == 'encarte_jornal') {
+            encarte = s;
             break;
           }
         }
@@ -129,10 +158,15 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
 
           final ids = (encarte['produto_ids'] as List<dynamic>? ?? [])
               .map((e) => int.tryParse(e.toString()))
-              .whereType<int>();
-          _produtosSelecionados
-            ..clear()
-            ..addAll(ids);
+              .whereType<int>()
+              .toList();
+
+          if (ids.isNotEmpty) {
+            carregouSelecaoSalva = true;
+            _produtosSelecionados
+              ..clear()
+              ..addAll(ids);
+          }
 
           final cardsImg = encarte['cards_imagem'] as List<dynamic>? ?? [];
           if (cardsImg.isNotEmpty && cardsImg.first is Map) {
@@ -151,18 +185,36 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
               ..clear()
               ..addAll(capas);
           }
-        } else {
-          for (final p in _todosProdutos) {
-            if (_ehProdutoPromocao(p)) {
-              _produtosSelecionados.add(p['id'] as int);
-            }
-          }
         }
+      }
+
+      if (!carregouSelecaoSalva) {
+        _selecionarPromocoesAutomaticamente(notificar: false);
       }
     } catch (e) {
       _aviso('Erro ao carregar dados do jornal: $e', erro: true);
     } finally {
       if (mounted) setState(() => _carregando = false);
+    }
+  }
+
+  void _selecionarPromocoesAutomaticamente({bool notificar = true}) {
+    final idsPromocao = <int>[];
+    for (final p in _todosProdutos) {
+      final id = int.tryParse((p['id'] ?? '').toString());
+      if (_ehProdutoPromocao(p) && id != null) {
+        idsPromocao.add(id);
+      }
+    }
+    setState(() {
+      _somentePromocoes = true;
+      _produtosSelecionados
+        ..clear()
+        ..addAll(idsPromocao);
+      _produtosCapa.removeWhere((id) => !_produtosSelecionados.contains(id));
+    });
+    if (notificar) {
+      _aviso('${idsPromocao.length} produtos em promoção selecionados automaticamente!');
     }
   }
 
@@ -173,12 +225,22 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
     return (clube > 0 && clube < preco) || destaque;
   }
 
+  int _contarProdutosNaCategoria(int? catId) {
+    return _todosProdutos.where((p) {
+      if (_somentePromocoes && !_ehProdutoPromocao(p)) return false;
+      if (catId != null && p['categoria_id']?.toString() != catId.toString()) {
+        return false;
+      }
+      return true;
+    }).length;
+  }
+
   List<dynamic> get _produtosFiltrados {
     final termo = _buscaCtrl.text.trim().toLowerCase();
     return _todosProdutos.where((p) {
       if (_somentePromocoes && !_ehProdutoPromocao(p)) return false;
       if (_categoriaFiltroId != null &&
-          p['categoria_id'] != _categoriaFiltroId) {
+          p['categoria_id']?.toString() != _categoriaFiltroId.toString()) {
         return false;
       }
       if (termo.isNotEmpty) {
@@ -190,12 +252,11 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
   }
 
   Map<String, dynamic> get _temaAtual {
-    for (final t in _temas) {
-      if (t['chave'] == _temaSelecionado) {
-        return Map<String, dynamic>.from(t);
-      }
-    }
-    return Map<String, dynamic>.from(_temas.first);
+    final encontrado = _temas.firstWhere(
+      (t) => t['chave'].toString() == _temaSelecionado,
+      orElse: () => _temas.first,
+    );
+    return Map<String, dynamic>.from(encontrado as Map);
   }
 
   Future<void> _salvarEncarte({required bool publicar}) async {
@@ -208,9 +269,9 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
     try {
       final tema = _temaAtual;
       final corPrimariaHex =
-          '#${(tema['corPrimaria'] as Color).value.toRadixString(16).substring(2).toUpperCase()}';
+          '#${(tema['corPrimaria'] as Color).toARGB32().toRadixString(16).substring(2).toUpperCase()}';
       final corDestaqueHex =
-          '#${(tema['corDestaque'] as Color).value.toRadixString(16).substring(2).toUpperCase()}';
+          '#${(tema['corDestaque'] as Color).toARGB32().toRadixString(16).substring(2).toUpperCase()}';
 
       final capasValidas = _produtosCapa
           .where((id) => _produtosSelecionados.contains(id))
@@ -299,6 +360,7 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
     final corPrimaria = tema['corPrimaria'] as Color;
     final corDestaque = tema['corDestaque'] as Color;
     final filtrados = _produtosFiltrados;
+    final totalTodos = _contarProdutosNaCategoria(null);
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -310,7 +372,7 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1B5E20).withOpacity(0.1),
+                  color: const Color(0xFF1B5E20).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.newspaper, color: Color(0xFF1B5E20), size: 26),
@@ -342,8 +404,8 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                 ),
                 child: Text(
                   _encarteAtivo
-                      ? 'NO AR NO SITE (${_produtosSelecionados.length} itens)'
-                      : 'RASCUNHO / INATIVO',
+                      ? '● NO AR NO SITE (${_produtosSelecionados.length} itens)'
+                      : '○ RASCUNHO / INATIVO',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -397,46 +459,86 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                         ),
                         const SizedBox(height: 10),
 
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              ChoiceChip(
-                                label: const Text('Todos'),
-                                selected: _categoriaFiltroId == null,
-                                onSelected: (_) => setState(() => _categoriaFiltroId = null),
+                        Listener(
+                          onPointerSignal: (event) {
+                            if (event is PointerScrollEvent &&
+                                _categoriasScrollCtrl.hasClients) {
+                              final destino = (_categoriasScrollCtrl.offset +
+                                      event.scrollDelta.dy)
+                                  .clamp(
+                                0.0,
+                                _categoriasScrollCtrl.position.maxScrollExtent,
+                              );
+                              _categoriasScrollCtrl.jumpTo(destino);
+                            }
+                          },
+                          child: Scrollbar(
+                            controller: _categoriasScrollCtrl,
+                            thumbVisibility: true,
+                            interactive: true,
+                            child: SingleChildScrollView(
+                              controller: _categoriasScrollCtrl,
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                children: [
+                                  ChoiceChip(
+                                    label: Text('Todos ($totalTodos)'),
+                                    selected: _categoriaFiltroId == null,
+                                    onSelected: (_) =>
+                                        setState(() => _categoriaFiltroId = null),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ..._categorias.map((c) {
+                                    final catId = int.tryParse(c['id'].toString());
+                                    final qtdCat = _contarProdutosNaCategoria(catId);
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        label: Text('${c['nome']} ($qtdCat)'),
+                                        selected: _categoriaFiltroId == catId,
+                                        onSelected: (_) => setState(() {
+                                          _categoriaFiltroId =
+                                              _categoriaFiltroId == catId ? null : catId;
+                                        }),
+                                      ),
+                                    );
+                                  }),
+                                ],
                               ),
-                              const SizedBox(width: 6),
-                              ..._categorias.map((c) => Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: ChoiceChip(
-                                      label: Text(c['nome'].toString()),
-                                      selected: _categoriaFiltroId == c['id'],
-                                      onSelected: (_) => setState(() {
-                                        _categoriaFiltroId =
-                                            _categoriaFiltroId == c['id'] ? null : c['id'];
-                                      }),
-                                    ),
-                                  )),
-                            ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
 
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
                           children: [
                             Text(
-                              '${filtrados.length} produtos listados | ${_produtosSelecionados.length} no jornal',
+                              '${filtrados.length} produtos listados • ${_produtosSelecionados.length} no jornal',
                               style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                             ),
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
+                                TextButton.icon(
+                                  onPressed: () => _selecionarPromocoesAutomaticamente(),
+                                  icon: const Icon(Icons.auto_awesome, size: 15),
+                                  label: const Text('Puxar ofertas'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xFF1B5E20),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  ),
+                                ),
                                 TextButton(
                                   onPressed: () {
                                     setState(() {
                                       for (final p in filtrados) {
-                                        _produtosSelecionados.add(p['id'] as int);
+                                        final id = int.tryParse((p['id'] ?? '').toString());
+                                        if (id != null) _produtosSelecionados.add(id);
                                       }
                                     });
                                   },
@@ -458,98 +560,122 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                         const Divider(height: 12),
 
                         Expanded(
-                          child: ListView.separated(
-                            itemCount: filtrados.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (context, idx) {
-                              final p = filtrados[idx];
-                              final id = p['id'] as int;
-                              final selecionado = _produtosSelecionados.contains(id);
-                              final naCapa = _produtosCapa.contains(id);
-                              final preco = double.tryParse((p['preco'] ?? 0).toString()) ?? 0;
-                              final clube =
-                                  double.tryParse((p['preco_clube'] ?? 0).toString()) ?? 0;
-                              final temClube = clube > 0 && clube < preco;
-
-                              return ListTile(
-                                dense: true,
-                                leading: Checkbox(
-                                  value: selecionado,
-                                  activeColor: const Color(0xFF1B5E20),
-                                  onChanged: (v) {
-                                    setState(() {
-                                      if (v == true) {
-                                        _produtosSelecionados.add(id);
-                                      } else {
-                                        _produtosSelecionados.remove(id);
-                                        _produtosCapa.remove(id);
-                                      }
-                                    });
-                                  },
-                                ),
-                                title: Row(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Image.network(
-                                        p['imagem_url'].toString(),
-                                        width: 38,
-                                        height: 38,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) =>
-                                            const Icon(Icons.image_not_supported),
+                          child: filtrados.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.local_offer_outlined,
+                                          size: 38, color: Colors.grey.shade400),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Nenhum produto encontrado para este filtro.',
+                                        style: TextStyle(color: Colors.grey.shade600),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                      if (_somentePromocoes) ...[
+                                        const SizedBox(height: 6),
+                                        TextButton(
+                                          onPressed: () =>
+                                              setState(() => _somentePromocoes = false),
+                                          child: const Text('Mostrar todos os produtos ativos'),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: filtrados.length,
+                                  separatorBuilder: (_, _) => const Divider(height: 1),
+                                  itemBuilder: (context, idx) {
+                                    final p = filtrados[idx];
+                                    final id = int.tryParse((p['id'] ?? '').toString()) ?? 0;
+                                    final selecionado = _produtosSelecionados.contains(id);
+                                    final naCapa = _produtosCapa.contains(id);
+                                    final preco =
+                                        double.tryParse((p['preco'] ?? 0).toString()) ?? 0;
+                                    final clube =
+                                        double.tryParse((p['preco_clube'] ?? 0).toString()) ?? 0;
+                                    final temClube = clube > 0 && clube < preco;
+
+                                    return ListTile(
+                                      dense: true,
+                                      leading: Checkbox(
+                                        value: selecionado,
+                                        activeColor: const Color(0xFF1B5E20),
+                                        onChanged: (v) {
+                                          setState(() {
+                                            if (v == true) {
+                                              _produtosSelecionados.add(id);
+                                            } else {
+                                              _produtosSelecionados.remove(id);
+                                              _produtosCapa.remove(id);
+                                            }
+                                          });
+                                        },
+                                      ),
+                                      title: Row(
                                         children: [
-                                          Text(
-                                            p['nome'].toString(),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(fontWeight: FontWeight.w600),
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(6),
+                                            child: Image.network(
+                                              p['imagem_url'].toString(),
+                                              width: 38,
+                                              height: 38,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, _, _) =>
+                                                  const Icon(Icons.image_not_supported),
+                                            ),
                                           ),
-                                          Text(
-                                            temClube
-                                                ? 'De R\$ ${preco.toStringAsFixed(2)} por R\$ ${clube.toStringAsFixed(2)}'
-                                                : 'R\$ ${preco.toStringAsFixed(2)}',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: temClube
-                                                  ? Colors.green.shade800
-                                                  : Colors.grey.shade700,
-                                              fontWeight: FontWeight.bold,
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  p['nome'].toString(),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                                ),
+                                                Text(
+                                                  temClube
+                                                      ? 'De R\$ ${preco.toStringAsFixed(2)} por R\$ ${clube.toStringAsFixed(2)}'
+                                                      : 'R\$ ${preco.toStringAsFixed(2)}',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: temClube
+                                                        ? Colors.green.shade800
+                                                        : Colors.grey.shade700,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                  ],
+                                      trailing: Tooltip(
+                                        message: 'Destacar na Capa do Jornal',
+                                        child: IconButton(
+                                          icon: Icon(
+                                            naCapa ? Icons.star : Icons.star_border,
+                                            color: naCapa ? Colors.amber.shade700 : Colors.grey,
+                                          ),
+                                          onPressed: () {
+                                            setState(() {
+                                              if (!selecionado) _produtosSelecionados.add(id);
+                                              if (naCapa) {
+                                                _produtosCapa.remove(id);
+                                              } else {
+                                                _produtosCapa.add(id);
+                                              }
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                                trailing: Tooltip(
-                                  message: 'Destacar na Capa do Jornal',
-                                  child: IconButton(
-                                    icon: Icon(
-                                      naCapa ? Icons.star : Icons.star_border,
-                                      color: naCapa ? Colors.amber.shade700 : Colors.grey,
-                                    ),
-                                    onPressed: () {
-                                      setState(() {
-                                        if (!selecionado) _produtosSelecionados.add(id);
-                                        if (naCapa) {
-                                          _produtosCapa.remove(id);
-                                        } else {
-                                          _produtosCapa.add(id);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
                         ),
                       ],
                     ),
@@ -584,11 +710,12 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                             crossAxisSpacing: 8,
                             childAspectRatio: 2.5,
                             children: _temas.map((t) {
-                              final ativo = t['chave'] == _temaSelecionado;
+                              final chave = t['chave'].toString();
+                              final ativo = chave == _temaSelecionado;
                               final c1 = t['corPrimaria'] as Color;
                               final c2 = t['corDestaque'] as Color;
                               return InkWell(
-                                onTap: () => setState(() => _temaSelecionado = t['chave'].toString()),
+                                onTap: () => setState(() => _temaSelecionado = chave),
                                 borderRadius: BorderRadius.circular(10),
                                 child: Container(
                                   padding: const EdgeInsets.all(8),
@@ -598,7 +725,7 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                                       color: ativo ? c1 : Colors.grey.shade300,
                                       width: ativo ? 2.2 : 1,
                                     ),
-                                    color: ativo ? c1.withOpacity(0.06) : Colors.white,
+                                    color: ativo ? c1.withValues(alpha: 0.06) : Colors.white,
                                   ),
                                   child: Row(
                                     children: [
@@ -730,7 +857,7 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${_produtosSelecionados.length} ofertas | ${_produtosCapa.length} destaques de capa',
+                                  '${_produtosSelecionados.length} ofertas • ${_produtosCapa.length} destaques de capa',
                                   style: const TextStyle(color: Colors.white70, fontSize: 11),
                                 ),
                               ],
