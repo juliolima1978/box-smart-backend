@@ -13,6 +13,7 @@ import 'gerenciar_categorias_tab.dart';
 import 'gerenciar_subcategorias_tab.dart';
 import 'gerenciar_banners_tab.dart';
 import 'gerenciar_secoes_tab.dart';
+import 'gerenciar_encarte_tab.dart';
 import 'box_prime_admin_screen.dart';
 import 'gerenciar_notificacoes_tab.dart';
 import 'entregador_screen.dart';
@@ -233,6 +234,14 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
         icon: Icons.dashboard_customize_outlined,
         selectedIcon: Icons.dashboard_customize_rounded,
         tela: GerenciarSecoesTab(baseUrl: widget.baseUrl, token: widget.token),
+        perfisPermitidos: ['admin', 'gestor'],
+      ),
+      MenuItemPortal(
+        label: 'Jornal',
+        grupo: 'CATÁLOGO & VITRINE',
+        icon: Icons.newspaper_outlined,
+        selectedIcon: Icons.newspaper_rounded,
+        tela: GerenciarEncarteTab(baseUrl: widget.baseUrl, token: widget.token),
         perfisPermitidos: ['admin', 'gestor'],
       ),
       MenuItemPortal(
