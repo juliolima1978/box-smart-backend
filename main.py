@@ -1758,6 +1758,33 @@ def criar_produto_api(novo_produto: ProdutoCreateUpdate, db: Session = Depends(g
 # ==========================================
 # 📂 API HOME DINÂMICA DO APP E DO SITE
 # ==========================================
+@app.get("/api/proxy-imagem")
+def proxy_imagem_encarte(url: str = Query(..., min_length=8)):
+    if not (url.startswith("http://") or url.startswith("https://")):
+        raise HTTPException(status_code=400, detail="URL inválida.")
+    try:
+        r = requests.get(
+            url,
+            timeout=10,
+            headers={"User-Agent": "Mozilla/5.0 BoxSmartEncarte/1.0"},
+        )
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail="Falha ao obter imagem externa.")
+        ctype = r.headers.get("Content-Type", "image/jpeg")
+        if not ctype.startswith("image/"):
+            raise HTTPException(status_code=400, detail="O destino não retornou uma imagem.")
+        from fastapi.responses import Response
+        return Response(
+            content=r.content,
+            media_type=ctype,
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Erro ao carregar imagem: {e}")
+
+
 @app.get("/api/home")
 def obter_home(canal: str = "app", db: Session = Depends(get_db)):
     canal_alvo = (canal or "app").strip().lower()
