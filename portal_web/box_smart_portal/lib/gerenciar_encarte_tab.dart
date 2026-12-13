@@ -343,7 +343,7 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
         'tipo': 'encarte_jornal',
         'ordem': 0,
         'ativa': publicar,
-        'canal': 'site',
+        'canal': 'ambos',
         'banner_topo_url': _bannerTopoCtrl.text.trim().isEmpty
             ? null
             : _bannerTopoCtrl.text.trim(),
