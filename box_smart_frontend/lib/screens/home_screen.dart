@@ -1,3 +1,4 @@
+import 'jornal_ofertas_screen.dart';
 import 'dart:async';
 import 'package:box_smart_frontend/screens/painel/entregador_screen.dart';
 import 'package:box_smart_frontend/screens/search_screen.dart';
@@ -1413,6 +1414,57 @@ class _HomeScreenState extends State<HomeScreen> {
     final String secaoKey = '${tituloSecao}_${secao.hashCode}';
 
     switch (tipo) {
+      case 'encarte_jornal':
+        return SliverToBoxAdapter(
+          child: JornalOfertasHomeCard(
+            encarte: secao,
+            onAbrirJornal: () {
+              final prodsJornal = (secao['produtos'] as List<dynamic>? ?? []);
+              final idsExistentes = _produtosBackend
+                  .whereType()
+                  .map((p) => p['id'])
+                  .toSet();
+              for (final pj in prodsJornal) {
+                if (pj is Map && !idsExistentes.contains(pj['id'])) {
+                  _produtosBackend.add(pj);
+                  idsExistentes.add(pj['id']);
+                }
+              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => JornalOfertasScreen(
+                    encarte: secao,
+                    carrinho: _carrinho,
+                    onCarrinhoAtualizado: () {
+                      if (mounted) setState(() {});
+                    },
+                    onAbrirDetalhe: (prod) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProdutoDetalheScreen(
+                            produto: prod,
+                            carrinho: _carrinho,
+                            produtosListaGlobal: _produtosBackend,
+                            clienteId: widget.clienteId,
+                            favoritosIds: _favoritosIds,
+                            token: widget.token,
+                          ),
+                        ),
+                      ).then((_) {
+                        if (mounted) setState(() {});
+                      });
+                    },
+                    onIrParaSacola: () {
+                      setState(() => _indiceAtual = 2);
+                    },
+                  ),
+                ),
+              );
+            },
+          ),
+        );
       case 'banner_principal':
         List imagens = [];
         if (secao['itens'] != null && (secao['itens'] as List).isNotEmpty) {
