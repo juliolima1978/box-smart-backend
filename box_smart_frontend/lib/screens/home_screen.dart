@@ -1,4 +1,4 @@
-import 'jornal_ofertas_screen.dart';
+﻿import 'jornal_ofertas_screen.dart';
 import 'dart:async';
 import 'package:box_smart_frontend/screens/painel/entregador_screen.dart';
 import 'package:box_smart_frontend/screens/search_screen.dart';
@@ -299,6 +299,8 @@ class _HomeScreenState extends State<HomeScreen> {
       'maca',
       'laranja',
       'goiaba',
+      'melão',
+      'melao',
       'tomate',
       'batata lavada',
       'cebola',

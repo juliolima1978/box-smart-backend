@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'produto_detalhe_screen.dart';
 import 'cart_screen.dart';
@@ -91,6 +91,7 @@ class _BuscaRapidaScreenState extends State<BuscaRapidaScreen> {
     final nome = _normalizarTexto((prod['nome'] ?? '').toString());
     if (nome.contains('pao frances')) return 50;
     if (nome.contains('goiaba')) return 350;
+    if (nome.contains('melão') || nome.contains('melao')) return 1250;
     if (nome.contains('maca')) return 180;
     if (nome.contains('banana')) return 150;
     if (nome.contains('tomate')) return 150;

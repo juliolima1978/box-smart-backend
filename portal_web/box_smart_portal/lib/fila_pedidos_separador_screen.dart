@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
@@ -83,6 +83,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
   double? _estimarPesoMedioPorNome(String nomeProduto) {
     final nome = nomeProduto.toLowerCase();
     if (nome.contains('goiaba')) return 0.35;
+    if (nome.contains('melão') || nome.contains('melao')) return 1.25;
     if (nome.contains('maçã') || nome.contains('maca')) return 0.18;
     if (nome.contains('pão francês') || nome.contains('pao frances')) {
       return 0.05;

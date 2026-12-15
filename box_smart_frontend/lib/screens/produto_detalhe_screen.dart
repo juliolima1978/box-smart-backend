@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../main.dart';
 import '../widgets/produto_card.dart';
@@ -20,7 +20,7 @@ class ProdutoDetalheScreen extends StatefulWidget {
     required this.produto,
     required this.carrinho,
     required this.produtosListaGlobal,
-  });
+  });  [  ] 
 
   @override
   State<ProdutoDetalheScreen> createState() => _ProdutoDetalheScreenState();
@@ -347,6 +347,8 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       'pao frances',
       'abacate',
       'goiaba',
+      'melão',
+      'melao',
       'pera ',
       'pêra',
       'cenoura',
@@ -387,6 +389,7 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       return 3800;
     }
     if (nome.contains('goiaba')) return 350;
+    if (nome.contains('melão') || nome.contains('melao')) return 1250;
     if (nome.contains('francês') || nome.contains('frances')) return 50;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -661,6 +661,8 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
       'pimentão',
       'pimentao',
       'goiaba',
+      'melão',
+      'melao',
     ];
 
     return palavrasPesaveis.any((p) => nome.contains(p));
@@ -712,6 +714,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     if (nome.contains('chuchu')) return 250;
     if (nome.contains('pimentão') || nome.contains('pimentao')) return 160;
     if (nome.contains('goiaba')) return 350;
+    if (nome.contains('melão') || nome.contains('melao')) return 1250;
 
     return null;
   }

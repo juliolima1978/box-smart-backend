@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -64,6 +64,7 @@ class _SeparacaoChecklistScreenState extends State<SeparacaoChecklistScreen> {
   double? _estimarPesoMedioPorNome(String nomeProduto) {
     final nome = nomeProduto.toLowerCase();
     if (nome.contains('goiaba')) return 0.35;
+    if (nome.contains('melão') || nome.contains('melao')) return 1.25;
     if (nome.contains('maçã') || nome.contains('maca')) return 0.18;
     if (nome.contains('pão francês') || nome.contains('pao frances')) return 0.05;
     if (nome.contains('banana')) return 0.15;

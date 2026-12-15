@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -187,6 +187,7 @@ class _CartScreenState extends State<CartScreen> {
         nome.contains('francês') ||
         nome.contains('abacate') ||
         nome.contains('goiaba') ||
+        nome.contains('melão') || nome.contains('melao') ||
         nome.contains('pera') ||
         nome.contains('pêra') ||
         nome.contains('cenoura') ||
@@ -215,6 +216,7 @@ class _CartScreenState extends State<CartScreen> {
         nome.contains('peru congelado') ||
         nome.contains('peru inteiro')) return 3800;
     if (nome.contains('goiaba')) return 350;
+    if (nome.contains('melão') || nome.contains('melao')) return 1250;
     if (nome.contains('francês')) return 50;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;
     if (nome.contains('laranja')) return 200;
