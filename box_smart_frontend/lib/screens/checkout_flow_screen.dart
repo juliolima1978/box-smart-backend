@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -690,6 +690,7 @@ class _CheckoutFlowScreenState extends State<CheckoutFlowScreen> {
     }
 
     if (nome.contains('banana')) return 150;
+    if (nome.contains('picanha') || nome.contains('fraldinha') || nome.contains('ancho')) return 1000;
     //if (nome.contains('filé de frango')) return 100;
     if (nome.contains('frango inteiro')) return 2500;
     if (nome.contains('peru sadia congelado') ||

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../main.dart'; // Ajuste conforme a localização de AppColors no seu projeto
 import '../services/cart_observacoes_service.dart';
 
@@ -302,6 +302,7 @@ class _ProdutoCardState extends State<ProdutoCard> {
     }
 
     if (nome.contains('banana')) return 150;
+    if (nome.contains('picanha') || nome.contains('fraldinha') || nome.contains('ancho')) return 1000;
     //if (nome.contains('filé de frango')) return 100;
     if (nome.contains('frango inteiro')) return 2500;
     if (nome.contains('peru sadia congelado') ||

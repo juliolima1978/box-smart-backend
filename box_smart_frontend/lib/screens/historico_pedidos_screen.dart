@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:intl/intl.dart';
@@ -152,6 +152,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
         .toString()
         .toLowerCase();
     if (nome.contains('banana')) return 150;
+    if (nome.contains('picanha') || nome.contains('fraldinha') || nome.contains('ancho')) return 1000;
     if (nome.contains('goiaba')) return 350;
     if (nome.contains('melão') || nome.contains('melao')) return 1250;
     if (nome.contains('maçã') || nome.contains('maca')) return 180;

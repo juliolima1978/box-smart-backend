@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../main.dart';
 import '../widgets/produto_card.dart';
@@ -20,7 +20,7 @@ class ProdutoDetalheScreen extends StatefulWidget {
     required this.produto,
     required this.carrinho,
     required this.produtosListaGlobal,
-  });  [  ] 
+  });
 
   @override
   State<ProdutoDetalheScreen> createState() => _ProdutoDetalheScreenState();
@@ -382,6 +382,7 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
     }
 
     if (nome.contains('banana')) return 150;
+    if (nome.contains('picanha') || nome.contains('fraldinha') || nome.contains('ancho')) return 1000;
     if (nome.contains('frango inteiro')) return 2500;
     if (nome.contains('peru sadia congelado') ||
         nome.contains('peru congelado') ||

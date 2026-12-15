@@ -17,6 +17,9 @@ class SeletorCorteHelper {
         .toString()
         .toLowerCase();
     final nome = (prod['nome'] ?? '').toString().toLowerCase();
+    if (nome.contains('picanha') || nome.contains('fraldinha') || nome.contains('ancho')) {
+      return false;
+    }
 
     if (categoria.contains('açougue') ||
         categoria.contains('acougue') ||
