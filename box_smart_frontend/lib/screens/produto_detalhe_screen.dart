@@ -216,6 +216,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       'ave temperada',
       'frango inteiro',
       'galinha inteira',
+      'picanha',
+      'fraldinha',
+      'ancho',
     ];
 
     return palavrasPecaInteira.any((p) => nome.contains(p));
