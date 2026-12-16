@@ -45,7 +45,7 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
   ];
 
   List<String> get _opcoesCorteAtivas =>
-      _ehAveOuPecaInteiraLacrada ? _opcoesPecaInteiraApenas : _opcoesCortePadrao;
+      (_ehAveOuPecaInteiraLacrada || _ehCorteBovinoPecaInteira) ? _opcoesPecaInteiraApenas : _opcoesCortePadrao;
 
   @override
   void initState() {
@@ -216,14 +216,24 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
       'ave temperada',
       'frango inteiro',
       'galinha inteira',
-      'picanha',
-      'fraldinha',
-      'ancho',
     ];
 
     return palavrasPecaInteira.any((p) => nome.contains(p));
   }
 
+  /// Identifica cortes bovinos resfriados vendidos apenas como peça inteira (sem corte no balcão)
+  bool get _ehCorteBovinoPecaInteira {
+    final prod = _produtoCompleto;
+    final String nome = (prod['nome'] ?? '').toString().toLowerCase().trim();
+
+    const cortesPecaInteira = [
+      'picanha',
+      'fraldinha',
+      'ancho',
+    ];
+
+    return cortesPecaInteira.any((p) => nome.contains(p));
+  }
   /// Detecta se o item é do Açougue para exibir o seletor de corte
   bool get _ehProdutoAcougue {
     final prod = _produtoCompleto;
@@ -435,7 +445,9 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
   Widget _buildSeletorCorteAcougue() {
     if (!_ehProdutoAcougue) return const SizedBox.shrink();
 
-    final bool apenasPecaInteira = _ehAveOuPecaInteiraLacrada;
+    final bool ehCongeladoLacrado = _ehAveOuPecaInteiraLacrada;
+    final bool ehCorteResfriadoInteiro = _ehCorteBovinoPecaInteira;
+    final bool apenasPecaInteira = ehCongeladoLacrado || ehCorteResfriadoInteiro;
     final List<String> opcoes = _opcoesCorteAtivas;
 
     return Container(
@@ -459,8 +471,8 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
               const SizedBox(width: 8),
               Text(
                 apenasPecaInteira
-                    ? 'Apresentação do produto'
-                    : 'Como você prefere o corte?',
+                    ? 'Apresenta\u00e7\u00e3o do produto'
+                    : 'Como voc\u00ea prefere o corte?',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -471,9 +483,11 @@ class _ProdutoDetalheScreenState extends State<ProdutoDetalheScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            apenasPecaInteira
-                ? 'Produto congelado/embalado de fábrica como peça inteira:'
-                : 'Selecione uma opção para o açougueiro preparar seu pedido:',
+            ehCongeladoLacrado
+                ? 'Produto congelado/embalado de f\u00e1brica como pe\u00e7a inteira:'
+                : ehCorteResfriadoInteiro
+                    ? 'Corte resfriado vendido exclusivamente em pe\u00e7a inteira:'
+                    : 'Selecione uma op\u00e7\u00e3o para o a\u00e7ougueiro preparar seu pedido:',
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 10),
