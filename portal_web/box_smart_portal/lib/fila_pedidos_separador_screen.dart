@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
@@ -39,6 +39,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
 
   bool _carregando = true;
   int _quantidadeAnteriorPendentes = 0;
+  final Set<int> _idsPendentesConhecidos = {};
+  bool _primeiraCargaConcluida = false;
 
   String _termoBusca = '';
   final TextEditingController _buscaController = TextEditingController();
@@ -201,13 +203,25 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         )
             .toList();
 
-        if (silencioso && pendentes.length > _quantidadeAnteriorPendentes) {
+        final idsAtuais = pendentes
+            .map((p) => (p['id'] as num?)?.toInt())
+            .whereType<int>()
+            .toSet();
+
+        final List<int> novosIds = _primeiraCargaConcluida
+            ? idsAtuais
+                .where((id) => !_idsPendentesConhecidos.contains(id))
+                .toList()
+            : [];
+
+        if (novosIds.isNotEmpty) {
+          novosIds.sort();
           _tocarAlertaSonoro();
-          _exibirSnackBarAlertaNovoPedido(
-            pendentes.length - _quantidadeAnteriorPendentes,
-          );
+          _exibirSnackBarAlertaNovoPedido(novosIds);
         }
 
+        _idsPendentesConhecidos.addAll(idsAtuais);
+        _primeiraCargaConcluida = true;
         _quantidadeAnteriorPendentes = pendentes.length;
 
         if (mounted) {
@@ -227,6 +241,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
 
   Future<void> _tocarAlertaSonoro() async {
     try {
+      await _audioPlayer.stop();
+      await _audioPlayer.setReleaseMode(ReleaseMode.stop);
       await _audioPlayer.play(
         UrlSource(
           'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3',
@@ -237,8 +253,13 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     }
   }
 
-  void _exibirSnackBarAlertaNovoPedido(int novos) {
+  void _exibirSnackBarAlertaNovoPedido(List<int> novosIds) {
     if (!mounted) return;
+    final resumoIds = novosIds.map((id) => '#$id').join(', ');
+    final mensagem = novosIds.length == 1
+        ? 'Novo pedido $resumoIds aguardando separação!'
+        : '${novosIds.length} novos pedidos ($resumoIds) aguardando separação!';
+
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -246,16 +267,27 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
           children: [
             const Icon(Icons.notifications_active_rounded, color: Colors.amber),
             const SizedBox(width: 10),
-            Text(
-              '$novos novo(s) pedido(s) aguardando separação!',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            Expanded(
+              child: Text(
+                mensagem,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
+        ),
+        action: SnackBarAction(
+          label: 'OK',
+          textColor: Colors.amber,
+          onPressed: () {
+            if (mounted) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            }
+          },
         ),
         backgroundColor: const Color(0xFF0F172A),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: const Duration(seconds: 4),
+        duration: const Duration(seconds: 12),
       ),
     );
   }

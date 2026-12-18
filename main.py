@@ -2439,6 +2439,7 @@ def obter_regras_delivery(
 @app.post("/pedidos", status_code=status.HTTP_201_CREATED)
 async def criar_pedido(
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.Cliente = Depends(get_current_user)
 ):
@@ -2546,6 +2547,22 @@ async def criar_pedido(
             corpo=f"Olá {current_user.nome}, seu pedido #{novo_pedido.id} foi recebido. {previsao['mensagem_aviso']}",
             dados_extra={"pedido_id": str(novo_pedido.id), "status": "PENDENTE"}
         )
+
+    # Dispara push FCM em background para separadores e administradores
+    try:
+        qtd_itens_push = len(itens)
+        nome_cliente_push = getattr(current_user, 'nome', None) or 'Cliente'
+        modalidade_push = "Retirada" if "retirada" in str(end_entrega or "").lower() else "Delivery"
+        background_tasks.add_task(
+            _notificar_separadores_novo_pedido,
+            pedido_id=novo_pedido.id,
+            cliente_nome=nome_cliente_push,
+            qtd_itens=qtd_itens_push,
+            total=float(valor_total or 0.0),
+            modalidade=modalidade_push,
+        )
+    except Exception as e:
+        print(f"[FCM Separacao] Falha ao agendar tarefa: {e}")
 
     return novo_pedido
 
@@ -2979,9 +2996,59 @@ def deletar_notificacao(notificacao_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Notificação excluída com sucesso"}
 
-@app.post("/admin/notificacoes/campanha", status_code=201)
-@app.post("/admin/notificacoes/campanha/", status_code=201)
-def _enviar_push_fcm(tokens: list[str], titulo: str, corpo: str, dados_extra: dict = None) -> dict:
+def _notificar_separadores_novo_pedido(
+    pedido_id: int,
+    cliente_nome: str,
+    qtd_itens: int,
+    total: float,
+    modalidade: str = "Delivery",
+) -> None:
+    """Envia push FCM em background para separadores e admins com token ativo."""
+    db_bg = SessionLocal()
+    try:
+        from sqlalchemy import or_
+        rows = db_bg.query(models.Cliente.fcm_token).filter(
+            models.Cliente.fcm_token.isnot(None),
+            models.Cliente.fcm_token != "",
+            or_(
+                func.lower(func.coalesce(models.Cliente.perfil, "")) == "separador",
+                func.lower(func.coalesce(models.Cliente.perfil, "")) == "admin",
+                models.Cliente.is_admin == True,
+            ),
+        ).all()
+        tokens = [r[0] for r in rows if r and r[0]]
+        if not tokens:
+            print(f"[FCM Separacao] Pedido #{pedido_id}: nenhum separador/admin com fcm_token cadastrado.")
+            return
+
+        total_fmt = f"R$ {total:.2f}".replace(".", ",")
+        label_itens = "1 item" if qtd_itens == 1 else f"{qtd_itens} itens"
+        resultado = _enviar_push_fcm(
+            tokens=tokens,
+            titulo=f"Novo pedido #{pedido_id} para separação!",
+            corpo=f"{cliente_nome} • {label_itens} • {total_fmt} • {modalidade}",
+            dados_extra={
+                "tipo": "novo_pedido_separacao",
+                "pedido_id": str(pedido_id),
+                "status": "PENDENTE",
+                "modalidade": modalidade,
+            },
+            channel_id="box_smart_campanhas",
+        )
+        print(f"[FCM Separacao] Pedido #{pedido_id}: {len(tokens)} destinatario(s), resultado={resultado}")
+    except Exception as e:
+        print(f"[FCM Separacao] Erro ao notificar pedido #{pedido_id}: {e}")
+    finally:
+        db_bg.close()
+
+
+def _enviar_push_fcm(
+    tokens: list[str],
+    titulo: str,
+    corpo: str,
+    dados_extra: dict = None,
+    channel_id: str = "box_smart_campanhas",
+) -> dict:
     """Envia push em alta prioridade via FCM (acorda o celular mesmo com o app fechado)."""
     if not firebase_admin._apps:
         print("[FCM] Firebase Admin não inicializado. Apenas salvo no banco.")
@@ -3006,7 +3073,7 @@ def _enviar_push_fcm(tokens: list[str], titulo: str, corpo: str, dados_extra: di
             android=messaging.AndroidConfig(
                 priority="high",
                 notification=messaging.AndroidNotification(
-                    channel_id="box_smart_campanhas",
+                    channel_id=channel_id,
                     sound="default",
                     priority="max",
                     default_sound=True,
