@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import 'login_admin_screen.dart';
+import 'zoom_imagem_produto.dart';
 
 class FilaPedidosSeparadorScreen extends StatefulWidget {
   final String baseUrl;
@@ -1507,38 +1508,24 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                     crossAxisAlignment:
                                     CrossAxisAlignment.center,
                                     children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Container(
-                                          width: 76,
-                                          height: 76,
-                                          color: const Color(0xFFF1F5F9),
-                                          child:
-                                          itemMap['imagem_url'] != null &&
-                                              itemMap['imagem_url']
-                                                  .toString()
-                                                  .startsWith('http')
-                                              ? Image.network(
-                                            itemMap['imagem_url'],
-                                            fit: BoxFit.cover,
-                                            width: 76,
-                                            height: 76,
-                                            errorBuilder: (_, __, ___) =>
-                                            const Icon(
-                                              Icons
-                                                  .image_not_supported_outlined,
-                                              size: 28,
-                                              color: Color(
-                                                0xFF94A3B8,
-                                              ),
-                                            ),
-                                          )
-                                              : const Icon(
-                                            Icons.inventory_2_outlined,
-                                            size: 28,
-                                            color: Color(0xFF94A3B8),
-                                          ),
-                                        ),
+                                      MiniaturaProdutoZoom(
+                                        imagemUrl: (itemMap['imagem_url'] ??
+                                                itemMap['produto_imagem'] ??
+                                                itemMap['foto_url'])
+                                            ?.toString(),
+                                        nomeProduto: nomeItem,
+                                        subtitulo: [
+                                          if ((infoQtd['textoPrincipal'] ?? '')
+                                              .toString()
+                                              .trim()
+                                              .isNotEmpty)
+                                            infoQtd['textoPrincipal']
+                                                .toString()
+                                                .trim(),
+                                          if (observacaoCorte.isNotEmpty)
+                                            'CORTE: ${observacaoCorte.toUpperCase()}',
+                                        ].join(' - '),
+                                        tamanho: 76,
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
