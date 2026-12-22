@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'zoom_imagem_produto.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -390,6 +391,13 @@ class _SeparacaoChecklistScreenState extends State<SeparacaoChecklistScreen> {
                         '')
                         .toString()
                         .trim();
+                    final String? imagemUrl = (itemMap['imagem_url'] ??
+                            itemMap['produto_imagem'] ??
+                            itemMap['foto_url'])
+                        ?.toString();
+                    final String subtituloZoom = observacaoCorte.isNotEmpty
+                        ? '$textoQuantidade - CORTE: ${observacaoCorte.toUpperCase()}'
+                        : textoQuantidade;
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -407,6 +415,12 @@ class _SeparacaoChecklistScreenState extends State<SeparacaoChecklistScreen> {
                       child: CheckboxListTile(
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 6),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        secondary: MiniaturaProdutoZoom(
+                          imagemUrl: imagemUrl,
+                          nomeProduto: nomeProduto,
+                          subtitulo: subtituloZoom,
+                        ),
                         title: Text(
                           nomeProduto,
                           style: TextStyle(
