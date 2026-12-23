@@ -1,0 +1,1 @@
+bool abrirHtmlImpressao(String htmlConteudo) => false;

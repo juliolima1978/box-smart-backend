@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+import 'impressao_html_stub.dart'
+    if (dart.library.html) 'impressao_html_web.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -515,9 +515,14 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
 </html>
 ''';
 
-    final blob = html.Blob([htmlConteudo], 'text/html');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    html.window.open(url, '_blank', 'width=420,height=650');
+    final abriu = abrirHtmlImpressao(htmlConteudo);
+    if (!abriu && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impressão em janela HTML disponível apenas na versão Web.'),
+        ),
+      );
+    }
   }
 
   // ==========================================
