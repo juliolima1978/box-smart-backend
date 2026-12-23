@@ -160,13 +160,19 @@ class _AdminFreteScreenState extends State<AdminFreteScreen> {
     final double minimoAtual =
         double.tryParse(_valorMinimoController.text.replaceAll(',', '.')) ?? 0.0;
 
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: Column(
         children: [
           // CABEÇALHO INTERNO INTEGRADO
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              isMobileLayout ? 12 : 24,
+              isMobileLayout ? 10 : 16,
+              isMobileLayout ? 12 : 24,
+              isMobileLayout ? 10 : 16,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -178,18 +184,20 @@ class _AdminFreteScreenState extends State<AdminFreteScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'Gestão de Taxa e Frete',
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
-                              fontSize: 18,
+                              fontSize: isMobileLayout ? 16 : 18,
                               color: _corDarkSlate,
                               letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(width: 10),
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 9, vertical: 3),

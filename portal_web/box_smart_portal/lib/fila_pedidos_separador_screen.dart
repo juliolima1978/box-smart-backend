@@ -15,12 +15,14 @@ class FilaPedidosSeparadorScreen extends StatefulWidget {
   final String baseUrl;
   final String token;
   final String nomeSeparador;
+  final bool dentroDoPortal;
 
   const FilaPedidosSeparadorScreen({
     super.key,
     required this.baseUrl,
     required this.token,
     required this.nomeSeparador,
+    this.dentroDoPortal = false,
   });
 
   @override
@@ -673,10 +675,12 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
     final pendentesFiltrados = _aplicarFiltroBusca(_pedidosPendentes);
     final emSeparacaoFiltrados = _aplicarFiltroBusca(_pedidosEmSeparacao);
     final concluidosFiltrados = _aplicarFiltroBusca(_pedidosConcluidos);
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
+    final bool ocultarAppBarDuplicada = widget.dentroDoPortal && isMobileLayout;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
+      appBar: ocultarAppBarDuplicada ? null : AppBar(
         backgroundColor: const Color(0xFF0F172A),
         foregroundColor: Colors.white,
         elevation: 0,
@@ -739,7 +743,12 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
         children: [
           // BARRA DE ABAS SEGMENTADAS + BUSCA
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            padding: EdgeInsets.fromLTRB(
+              isMobileLayout ? 10 : 16,
+              isMobileLayout ? 8 : 12,
+              isMobileLayout ? 10 : 16,
+              isMobileLayout ? 8 : 12,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -748,8 +757,8 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 760;
 
-                final tabsWidget = Container(
-                  padding: const EdgeInsets.all(4),
+                final tabsContainer = Container(
+                  padding: EdgeInsets.all(isCompact ? 3 : 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(12),
@@ -757,6 +766,12 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                   child: TabBar(
                     controller: _tabController,
                     isScrollable: isCompact,
+                    tabAlignment: isCompact
+                        ? TabAlignment.start
+                        : TabAlignment.fill,
+                    labelPadding: isCompact
+                        ? const EdgeInsets.symmetric(horizontal: 6)
+                        : null,
                     dividerColor: Colors.transparent,
                     indicatorSize: TabBarIndicatorSize.tab,
                     indicator: BoxDecoration(
@@ -772,13 +787,13 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                     ),
                     labelColor: const Color(0xFF0F172A),
                     unselectedLabelColor: const Color(0xFF64748B),
-                    labelStyle: const TextStyle(
+                    labelStyle: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      fontSize: isCompact ? 11.5 : 13,
                     ),
-                    unselectedLabelStyle: const TextStyle(
+                    unselectedLabelStyle: TextStyle(
                       fontWeight: FontWeight.w500,
-                      fontSize: 13,
+                      fontSize: isCompact ? 11.5 : 13,
                     ),
                     tabs: [
                       _buildTabItem(
@@ -799,6 +814,35 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                     ],
                   ),
                 );
+
+                final tabsWidget = ocultarAppBarDuplicada
+                    ? Row(
+                        children: [
+                          Expanded(child: tabsContainer),
+                          const SizedBox(width: 6),
+                          SizedBox(
+                            width: 34,
+                            height: 34,
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              style: IconButton.styleFrom(
+                                backgroundColor: const Color(0xFFF1F5F9),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.refresh_rounded,
+                                size: 19,
+                                color: Color(0xFF334155),
+                              ),
+                              tooltip: 'Atualizar fila',
+                              onPressed: () => _carregarPedidos(),
+                            ),
+                          ),
+                        ],
+                      )
+                    : tabsContainer;
 
                 final searchWidget = SizedBox(
                   height: 42,
@@ -988,8 +1032,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
       );
     }
 
+    final bool ehCompactoLista = MediaQuery.sizeOf(context).width < 700;
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(ehCompactoLista ? 8 : 16),
       itemCount: lista.length,
       itemBuilder: (context, index) {
         final pedido = lista[index];
@@ -1351,22 +1396,26 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                 const Divider(height: 1, color: Color(0xFFE2E8F0)),
                 Container(
                   color: const Color(0xFFF8FAFC),
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(ehCompactoLista ? 10 : 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // INSTRUÇÕES DO CLIENTE E PAGAMENTO
                       Container(
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 12),
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ehCompactoLista ? 10 : 12,
+                          vertical: ehCompactoLista ? 8 : 12,
+                        ),
+                        margin: EdgeInsets.only(bottom: ehCompactoLista ? 10 : 12),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: Wrap(
-                          spacing: 16,
-                          runSpacing: 8,
+                          spacing: ehCompactoLista ? 8 : 16,
+                          runSpacing: ehCompactoLista ? 6 : 8,
                           children: [
                             _buildInfoPill(
                               Icons.swap_horiz_rounded,
@@ -1508,7 +1557,7 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                   ),
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(10.0),
+                                  padding: EdgeInsets.all(ehCompactoLista ? 8.0 : 10.0),
                                   child: Row(
                                     crossAxisAlignment:
                                     CrossAxisAlignment.center,
@@ -1530,9 +1579,9 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                           if (observacaoCorte.isNotEmpty)
                                             'CORTE: ${observacaoCorte.toUpperCase()}',
                                         ].join(' - '),
-                                        tamanho: 76,
+                                        tamanho: ehCompactoLista ? 58 : 76,
                                       ),
-                                      const SizedBox(width: 12),
+                                      SizedBox(width: ehCompactoLista ? 10 : 12),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
@@ -1738,13 +1787,29 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                         ),
                                       ),
                                       if (podeFinalizar)
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
+                                        Wrap(
+                                          direction: ehCompactoLista
+                                              ? Axis.vertical
+                                              : Axis.horizontal,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
                                           children: [
                                             Tooltip(
                                               message:
                                               'Marcar item em falta e avisar cliente',
                                               child: IconButton(
+                                                padding: ehCompactoLista
+                                                    ? EdgeInsets.zero
+                                                    : null,
+                                                constraints: ehCompactoLista
+                                                    ? const BoxConstraints(
+                                                        minWidth: 36,
+                                                        minHeight: 36,
+                                                      )
+                                                    : null,
+                                                visualDensity: ehCompactoLista
+                                                    ? VisualDensity.compact
+                                                    : VisualDensity.standard,
                                                 icon: Icon(
                                                   emFalta
                                                       ? Icons
@@ -1779,8 +1844,14 @@ class _FilaPedidosSeparadorScreenState extends State<FilaPedidosSeparadorScreen>
                                               ),
                                             ),
                                             Transform.scale(
-                                              scale: 1.15,
+                                              scale: ehCompactoLista ? 1.05 : 1.15,
                                               child: Checkbox(
+                                                materialTapTargetSize: ehCompactoLista
+                                                    ? MaterialTapTargetSize.shrinkWrap
+                                                    : null,
+                                                visualDensity: ehCompactoLista
+                                                    ? VisualDensity.compact
+                                                    : VisualDensity.standard,
                                                 value: marcado,
                                                 activeColor: const Color(
                                                   0xFF059669,

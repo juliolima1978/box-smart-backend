@@ -650,7 +650,7 @@ class _EntregadorScreenState extends State<EntregadorScreen>
           if (_mostrarPainelFinanceiro) ...[
             const Divider(color: Color(0xFF1E293B), height: 1),
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 10.0 : 16.0),
               child: Row(
                 children: [
                   Expanded(
@@ -814,7 +814,7 @@ class _EntregadorScreenState extends State<EntregadorScreen>
                 );
 
                 final tabsWidget = Container(
-                  padding: const EdgeInsets.all(4),
+                  padding: EdgeInsets.all(isCompact ? 3 : 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(12),
@@ -822,6 +822,12 @@ class _EntregadorScreenState extends State<EntregadorScreen>
                   child: TabBar(
                     controller: _tabController,
                     isScrollable: isCompact,
+                    tabAlignment: isCompact
+                        ? TabAlignment.start
+                        : TabAlignment.fill,
+                    labelPadding: isCompact
+                        ? const EdgeInsets.symmetric(horizontal: 6)
+                        : null,
                     dividerColor: Colors.transparent,
                     indicatorSize: TabBarIndicatorSize.tab,
                     indicator: BoxDecoration(
@@ -837,10 +843,10 @@ class _EntregadorScreenState extends State<EntregadorScreen>
                     ),
                     labelColor: const Color(0xFF0F172A),
                     unselectedLabelColor: const Color(0xFF64748B),
-                    labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 13),
-                    unselectedLabelStyle: const TextStyle(
-                        fontWeight: FontWeight.w500, fontSize: 13),
+                    labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: isCompact ? 11.5 : 13),
+                    unselectedLabelStyle: TextStyle(
+                        fontWeight: FontWeight.w500, fontSize: isCompact ? 11.5 : 13),
                     tabs: [
                       _buildBadgeTab('Coletar', _pedidosParaColetar.length,
                           const Color(0xFF2563EB)),
@@ -1013,9 +1019,9 @@ class _EntregadorScreenState extends State<EntregadorScreen>
       onRefresh: _carregarPedidos,
       child: ListView.builder(
         padding: EdgeInsets.fromLTRB(
-          16,
-          14,
-          16,
+          MediaQuery.sizeOf(context).width < 700 ? 8 : 16,
+          MediaQuery.sizeOf(context).width < 700 ? 10 : 14,
+          MediaQuery.sizeOf(context).width < 700 ? 8 : 16,
           MediaQuery.of(context).padding.bottom + 40,
         ),
         itemCount: lista.length,
@@ -1212,7 +1218,7 @@ class _EntregadorScreenState extends State<EntregadorScreen>
             const Divider(height: 1, color: Color(0xFFE2E8F0)),
             Container(
               color: const Color(0xFFF8FAFC),
-              padding: const EdgeInsets.all(16.0),
+              padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 10.0 : 16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

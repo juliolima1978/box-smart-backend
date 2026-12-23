@@ -203,31 +203,38 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isMobileLayout ? 10 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Gestão de Cupons Promocionais',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Gestão de Cupons Promocionais',
+                      style: TextStyle(
+                        fontSize: isMobileLayout ? 17 : 22,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF1E293B),
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Crie campanhas de desconto e controle os limites de uso no aplicativo.',
-                    style: TextStyle(fontSize: 13, color: Colors.black54),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Crie campanhas de desconto e controle os limites de uso no aplicativo.',
+                      style: TextStyle(
+                        fontSize: isMobileLayout ? 12 : 13,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 onPressed: _carregarCupons,
@@ -236,7 +243,7 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: isMobileLayout ? 12 : 20),
 
           // Formulário de Criação
           Card(
@@ -247,7 +254,7 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
               side: BorderSide(color: Colors.grey.shade300),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(isMobileLayout ? 12 : 20),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -261,144 +268,159 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
-                      children: [
-                        SizedBox(
-                          width: 220,
-                          child: TextFormField(
-                            controller: _codigoController,
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(
-                              labelText: 'Código do Cupom *',
-                              hintText: 'Ex: BOX10',
-                              border: OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Informe o código'
-                                : null,
-                          ),
-                        ),
-                        SizedBox(
-                          width: 200,
-                          child: DropdownButtonFormField<String>(
-                            value: _tipoDesconto,
-                            decoration: const InputDecoration(
-                              labelText: 'Tipo de Desconto',
-                              border: OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'percentual',
-                                child: Text('Percentual (%)'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'fixo',
-                                child: Text('Valor Fixo (R\$)'),
-                              ),
-                            ],
-                            onChanged: (val) =>
-                                setState(() => _tipoDesconto = val!),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 180,
-                          child: TextFormField(
-                            controller: _valorDescontoController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: _tipoDesconto == 'percentual'
-                                  ? 'Desconto (%) *'
-                                  : 'Desconto (R\$) *',
-                              hintText: _tipoDesconto == 'percentual'
-                                  ? 'Ex: 10'
-                                  : 'Ex: 15,00',
-                              border: const OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                            validator: (v) {
-                              final val = double.tryParse(
-                                (v ?? '').replaceAll(',', '.'),
-                              );
-                              if (val == null || val <= 0) {
-                                return 'Valor inválido';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        SizedBox(
-                          width: 200,
-                          child: TextFormField(
-                            controller: _valorMinimoController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Pedido Mínimo (R\$)',
-                              hintText: 'Ex: 50,00',
-                              border: OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 190,
-                          child: TextFormField(
-                            controller: _limiteUsosController,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Limite Total de Usos',
-                              hintText: 'Vazio = ilimitado',
-                              border: OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 220,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 15,
-                                horizontal: 12,
+                    LayoutBuilder(
+                      builder: (context, formConstraints) {
+                        double larguraCampo(double desktopWidth) =>
+                            isMobileLayout ? formConstraints.maxWidth : desktopWidth;
+
+                        return Wrap(
+                          spacing: isMobileLayout ? 0 : 16,
+                          runSpacing: isMobileLayout ? 12 : 16,
+                          children: [
+                            SizedBox(
+                              width: larguraCampo(220),
+                              child: TextFormField(
+                                controller: _codigoController,
+                                textCapitalization: TextCapitalization.characters,
+                                decoration: const InputDecoration(
+                                  labelText: 'Código do Cupom *',
+                                  hintText: 'Ex: BOX10',
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                validator: (v) => (v == null || v.trim().isEmpty)
+                                    ? 'Informe o código'
+                                    : null,
                               ),
                             ),
-                            onPressed: _selecionarDataValidade,
-                            icon: const Icon(Icons.calendar_today, size: 16),
-                            label: Text(
-                              _dataValidade == null
-                                  ? 'Definir Validade (Opcional)'
-                                  : 'Válido até ${_formatarData(_dataValidade!.toIso8601String())}',
-                              style: const TextStyle(fontSize: 12),
+                            SizedBox(
+                              width: larguraCampo(200),
+                              child: DropdownButtonFormField<String>(
+                                value: _tipoDesconto,
+                                decoration: const InputDecoration(
+                                  labelText: 'Tipo de Desconto',
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'percentual',
+                                    child: Text('Percentual (%)'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'fixo',
+                                    child: Text('Valor Fixo (R\$)'),
+                                  ),
+                                ],
+                                onChanged: (val) =>
+                                    setState(() => _tipoDesconto = val!),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
+                            SizedBox(
+                              width: larguraCampo(180),
+                              child: TextFormField(
+                                controller: _valorDescontoController,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: _tipoDesconto == 'percentual'
+                                      ? 'Desconto (%) *'
+                                      : 'Desconto (R\$) *',
+                                  hintText: _tipoDesconto == 'percentual'
+                                      ? 'Ex: 10'
+                                      : 'Ex: 15,00',
+                                  border: const OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                validator: (v) {
+                                  final val = double.tryParse(
+                                    (v ?? '').replaceAll(',', '.'),
+                                  );
+                                  if (val == null || val <= 0) {
+                                    return 'Valor inválido';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            SizedBox(
+                              width: larguraCampo(200),
+                              child: TextFormField(
+                                controller: _valorMinimoController,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Pedido Mínimo (R\$)',
+                                  hintText: 'Ex: 50,00',
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: larguraCampo(190),
+                              child: TextFormField(
+                                controller: _limiteUsosController,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Limite Total de Usos',
+                                  hintText: 'Vazio = ilimitado',
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: larguraCampo(220),
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 15,
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                onPressed: _selecionarDataValidade,
+                                icon: const Icon(Icons.calendar_today, size: 16),
+                                label: Text(
+                                  _dataValidade == null
+                                      ? 'Definir Validade (Opcional)'
+                                      : 'Válido até ${_formatarData(_dataValidade!.toIso8601String())}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
+                    Builder(
+                      builder: (context) {
+                        final Widget checkUsoUnico = Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 0,
                           children: [
-                            Checkbox(
-                              value: _usoUnicoPorCliente,
-                              onChanged: (v) => setState(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Checkbox(
+                                  value: _usoUnicoPorCliente,
+                                  onChanged: (v) => setState(
                                     () => _usoUnicoPorCliente = v ?? true,
-                              ),
+                                  ),
+                                ),
+                                const Flexible(
+                                  child: Text(
+                                    'Permitir apenas 1 uso por cliente',
+                                    style: TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const Text(
-                              'Permitir apenas 1 uso por cliente',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                            if (_dataValidade != null) ...[
-                              const SizedBox(width: 16),
+                            if (_dataValidade != null)
                               TextButton(
                                 onPressed: () =>
                                     setState(() => _dataValidade = null),
@@ -407,10 +429,10 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
                                   style: TextStyle(fontSize: 12),
                                 ),
                               ),
-                            ],
                           ],
-                        ),
-                        ElevatedButton.icon(
+                        );
+
+                        final Widget btnCadastrar = ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF15803D),
                             padding: const EdgeInsets.symmetric(
@@ -421,18 +443,18 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
                           onPressed: _salvando ? null : _criarCupom,
                           icon: _salvando
                               ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
                               : const Icon(
-                            Icons.local_offer,
-                            color: Colors.white,
-                            size: 18,
-                          ),
+                                  Icons.local_offer,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                           label: const Text(
                             'Cadastrar Cupom',
                             style: TextStyle(
@@ -440,8 +462,28 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ),
-                      ],
+                        );
+
+                        if (isMobileLayout) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              checkUsoUnico,
+                              const SizedBox(height: 12),
+                              btnCadastrar,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(child: checkUsoUnico),
+                            const SizedBox(width: 12),
+                            btnCadastrar,
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -492,6 +534,8 @@ class _GerenciarCuponsTabState extends State<GerenciarCuponsTab> {
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
+                  columnSpacing: isMobileLayout ? 18 : 56,
+                  horizontalMargin: isMobileLayout ? 12 : 24,
                   columns: const [
                     DataColumn(label: Text('Código')),
                     DataColumn(label: Text('Desconto')),

@@ -270,52 +270,83 @@ class _GerenciarUsuariosTabState extends State<GerenciarUsuariosTab> {
       return nome.contains(_termoBusca) || email.contains(_termoBusca) || perfil.contains(_termoBusca);
     }).toList();
 
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
+    final Widget tituloPerfis = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Gerenciamento de Perfis e Equipe',
+          style: TextStyle(
+            fontSize: isMobileLayout ? 18 : 22,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF0F172A),
+            letterSpacing: -0.4,
+          ),
+          maxLines: isMobileLayout ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Controle de acessos, permissões e status dos colaboradores.',
+          style: TextStyle(
+            fontSize: isMobileLayout ? 12 : 13,
+            color: const Color(0xFF64748B),
+          ),
+          maxLines: isMobileLayout ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+    final Widget botaoNovoUsuario = ElevatedButton.icon(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF1E3A8A),
+        padding: EdgeInsets.symmetric(
+          horizontal: isMobileLayout ? 12 : 14,
+          vertical: isMobileLayout ? 10 : 14,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        elevation: 0,
+      ),
+      icon: const Icon(Icons.add, color: Colors.white, size: 20),
+      label: const Text(
+        'Novo Usuário',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+      ),
+      onPressed: _abrirModalNovoUsuario,
+    );
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobileLayout ? 10.0 : 20.0,
+        vertical: isMobileLayout ? 10.0 : 16.0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. Cabeçalho Responsivo
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Gerenciamento de Perfis e Equipe',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF0F172A), letterSpacing: -0.4),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Controle de acessos, permissões e status dos colaboradores.',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E3A8A),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
-                icon: const Icon(Icons.add, color: Colors.white, size: 20),
-                label: const Text('Novo Usuário', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-                onPressed: _abrirModalNovoUsuario,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
+          if (isMobileLayout)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tituloPerfis,
+                const SizedBox(height: 10),
+                SizedBox(width: double.infinity, child: botaoNovoUsuario),
+              ],
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(child: tituloPerfis),
+                const SizedBox(width: 8),
+                botaoNovoUsuario,
+              ],
+            ),
+          SizedBox(height: isMobileLayout ? 10 : 14),
 
           // 2. Busca e Ações
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(isMobileLayout ? 10 : 16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),

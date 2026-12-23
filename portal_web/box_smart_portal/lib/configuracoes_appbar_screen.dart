@@ -336,14 +336,15 @@ class _ConfiguracoesAppBarScreenState extends State<ConfiguracoesAppBarScreen> {
       Colors.white,
     );
 
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
-      appBar: AppBar(
+      appBar: isMobileLayout ? null : AppBar(
         title: const Text('Personalizar AppBar do Aplicativo'),
       ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: EdgeInsets.all(isMobileLayout ? 12.0 : 24.0),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
@@ -352,10 +353,10 @@ class _ConfiguracoesAppBarScreenState extends State<ConfiguracoesAppBarScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Aparência da Barra Superior (AppBar)',
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: isMobileLayout ? 17 : 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

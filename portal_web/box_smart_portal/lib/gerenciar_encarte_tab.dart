@@ -25,6 +25,7 @@ class GerenciarEncarteTab extends StatefulWidget {
 }
 
 class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
+  int _abaMobile = 0;
   bool _carregando = true;
   bool _salvando = false;
 
@@ -416,70 +417,183 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
     final corDestaque = tema['corDestaque'] as Color;
     final filtrados = _produtosFiltrados;
     final totalTodos = _contarProdutosNaCategoria(null);
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
 
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final Widget headerBadge = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobileLayout ? 10 : 12,
+        vertical: isMobileLayout ? 4 : 6,
+      ),
+      decoration: BoxDecoration(
+        color: _encarteAtivo ? Colors.green.shade50 : Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _encarteAtivo ? Colors.green : Colors.grey.shade400,
+        ),
+      ),
+      child: Text(
+        _encarteAtivo
+            ? '● NO AR NO SITE (${_produtosSelecionados.length} itens)'
+            : '○ RASCUNHO / INATIVO',
+        style: TextStyle(
+          fontSize: isMobileLayout ? 11 : 12,
+          fontWeight: FontWeight.bold,
+          color: _encarteAtivo ? Colors.green.shade800 : Colors.grey.shade700,
+        ),
+      ),
+    );
+
+    final Widget headerInfoRow = Row(
+      children: [
+        Container(
+          padding: EdgeInsets.all(isMobileLayout ? 8 : 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1B5E20).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            Icons.newspaper,
+            color: const Color(0xFF1B5E20),
+            size: isMobileLayout ? 22 : 26,
+          ),
+        ),
+        SizedBox(width: isMobileLayout ? 10 : 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1B5E20).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.newspaper, color: Color(0xFF1B5E20), size: 26),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Gerador de Jornal / Encarte Digital',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      'Selecione os produtos em promoção, gere a arte PNG para WhatsApp/Instagram e publique no site.',
-                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                    ),
-                  ],
+              Text(
+                'Gerador de Jornal / Encarte Digital',
+                style: TextStyle(
+                  fontSize: isMobileLayout ? 16.5 : 20,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _encarteAtivo ? Colors.green.shade50 : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: _encarteAtivo ? Colors.green : Colors.grey.shade400,
-                  ),
-                ),
-                child: Text(
-                  _encarteAtivo
-                      ? '● NO AR NO SITE (${_produtosSelecionados.length} itens)'
-                      : '○ RASCUNHO / INATIVO',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: _encarteAtivo ? Colors.green.shade800 : Colors.grey.shade700,
-                  ),
+              Text(
+                'Selecione os produtos em promoção, gere a arte PNG para WhatsApp/Instagram e publique no site.',
+                style: TextStyle(
+                  fontSize: isMobileLayout ? 12 : 13,
+                  color: Colors.grey.shade600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+        ),
+        if (!isMobileLayout) headerBadge,
+      ],
+    );
+
+    return Padding(
+      padding: EdgeInsets.all(isMobileLayout ? 10 : 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          headerInfoRow,
+          if (isMobileLayout) ...[
+            const SizedBox(height: 8),
+            headerBadge,
+          ],
+          SizedBox(height: isMobileLayout ? 10 : 16),
+
+          if (isMobileLayout) ...[
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _abaMobile = 0),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: _abaMobile == 0 ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: _abaMobile == 0
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.06),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Text(
+                          '1. Produtos (${_produtosSelecionados.length})',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: _abaMobile == 0 ? FontWeight.bold : FontWeight.w500,
+                            color: _abaMobile == 0
+                                ? const Color(0xFF1B5E20)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _abaMobile = 1),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: _abaMobile == 1 ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: _abaMobile == 1
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.06),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Text(
+                          '2. Arte & Publicar',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: _abaMobile == 1 ? FontWeight.bold : FontWeight.w500,
+                            color: _abaMobile == 1
+                                ? const Color(0xFF1B5E20)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
 
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Flex(
+              direction: isMobileLayout ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: isMobileLayout
+                  ? CrossAxisAlignment.stretch
+                  : CrossAxisAlignment.start,
               children: [
+                if (!isMobileLayout || _abaMobile == 0)
                 Expanded(
                   flex: 6,
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(isMobileLayout ? 10 : 16),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
@@ -488,10 +602,11 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
+                        if (isMobileLayout)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextField(
                                 controller: _buscaCtrl,
                                 onChanged: (_) => setState(() {}),
                                 decoration: InputDecoration(
@@ -503,15 +618,39 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            FilterChip(
-                              label: const Text('Só em Promoção'),
-                              selected: _somentePromocoes,
-                              onSelected: (v) => setState(() => _somentePromocoes = v),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(height: 8),
+                              FilterChip(
+                                label: const Text('Só em Promoção'),
+                                selected: _somentePromocoes,
+                                onSelected: (v) => setState(() => _somentePromocoes = v),
+                              ),
+                            ],
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _buscaCtrl,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: InputDecoration(
+                                    hintText: 'Buscar produto em oferta...',
+                                    prefixIcon: const Icon(Icons.search, size: 20),
+                                    isDense: true,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              FilterChip(
+                                label: const Text('Só em Promoção'),
+                                selected: _somentePromocoes,
+                                onSelected: (v) => setState(() => _somentePromocoes = v),
+                              ),
+                            ],
+                          ),
                         const SizedBox(height: 10),
 
                         Listener(
@@ -576,8 +715,10 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                               '${filtrados.length} produtos listados • ${_produtosSelecionados.length} no jornal',
                               style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
+                            Wrap(
+                              spacing: 2,
+                              runSpacing: 0,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 TextButton.icon(
                                   onPressed: () => _selecionarPromocoesAutomaticamente(),
@@ -736,12 +877,14 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                     ),
                   ),
                 ),
+                if (!isMobileLayout)
                 const SizedBox(width: 16),
 
+                if (!isMobileLayout || _abaMobile == 1)
                 Expanded(
                   flex: 5,
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(isMobileLayout ? 10 : 16),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
@@ -757,74 +900,96 @@ class _GerenciarEncarteTabState extends State<GerenciarEncarteTab> {
                           ),
                           const SizedBox(height: 10),
 
-                          GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                            childAspectRatio: 2.5,
-                            children: _temas.map((t) {
-                              final chave = t['chave'].toString();
-                              final ativo = chave == _temaSelecionado;
-                              final c1 = t['corPrimaria'] as Color;
-                              final c2 = t['corDestaque'] as Color;
-                              return InkWell(
-                                onTap: () => setState(() => _temaSelecionado = chave),
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: ativo ? c1 : Colors.grey.shade300,
-                                      width: ativo ? 2.2 : 1,
+                          LayoutBuilder(
+                            builder: (context, temaConstraints) {
+                              final bool empilharTemas = temaConstraints.maxWidth < 460;
+                              final List<Widget> cardsTemas = _temas.map((t) {
+                                final chave = t['chave'].toString();
+                                final ativo = chave == _temaSelecionado;
+                                final c1 = t['corPrimaria'] as Color;
+                                final c2 = t['corDestaque'] as Color;
+                                return InkWell(
+                                  onTap: () => setState(() => _temaSelecionado = chave),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: empilharTemas ? 12 : 8,
+                                      vertical: empilharTemas ? 10 : 8,
                                     ),
-                                    color: ativo ? c1.withValues(alpha: 0.06) : Colors.white,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 24,
-                                        height: 24,
-                                        decoration: BoxDecoration(
-                                          color: c1,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: c2, width: 3),
-                                        ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: ativo ? c1 : Colors.grey.shade300,
+                                        width: ativo ? 2.2 : 1,
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              t['nome'].toString(),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                            Text(
-                                              t['sub'].toString(),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: Colors.grey.shade600,
-                                              ),
-                                            ),
-                                          ],
+                                      color: ativo ? c1.withValues(alpha: 0.06) : Colors.white,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 24,
+                                          height: 24,
+                                          decoration: BoxDecoration(
+                                            color: c1,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: c2, width: 3),
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                t['nome'].toString(),
+                                                maxLines: empilharTemas ? 2 : 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: empilharTemas ? 13 : 12,
+                                                ),
+                                              ),
+                                              Text(
+                                                t['sub'].toString(),
+                                                maxLines: empilharTemas ? 2 : 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: empilharTemas ? 11 : 10,
+                                                  color: Colors.grey.shade600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
+                                );
+                              }).toList();
+
+                              if (empilharTemas) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: cardsTemas
+                                      .map((card) => Padding(
+                                            padding: const EdgeInsets.only(bottom: 8),
+                                            child: card,
+                                          ))
+                                      .toList(),
+                                );
+                              }
+
+                              return GridView.count(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 8,
+                                crossAxisSpacing: 8,
+                                childAspectRatio: 2.5,
+                                children: cardsTemas,
                               );
-                            }).toList(),
+                            },
                           ),
                           const SizedBox(height: 16),
 

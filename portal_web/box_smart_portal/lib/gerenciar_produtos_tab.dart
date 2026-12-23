@@ -239,7 +239,9 @@ class _GerenciarProdutosTabState extends State<GerenciarProdutosTab> {
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
-              titlePadding: const EdgeInsets.fromLTRB(22, 20, 16, 12),
+              titlePadding: MediaQuery.sizeOf(context).width < 700
+                  ? const EdgeInsets.fromLTRB(14, 14, 12, 10)
+                  : const EdgeInsets.fromLTRB(22, 20, 16, 12),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -504,7 +506,9 @@ class _GerenciarProdutosTabState extends State<GerenciarProdutosTab> {
                   ),
                 ),
               ),
-              actionsPadding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
+              actionsPadding: MediaQuery.sizeOf(context).width < 700
+                  ? const EdgeInsets.fromLTRB(14, 8, 14, 14)
+                  : const EdgeInsets.fromLTRB(22, 8, 22, 18),
               actions: [
                 TextButton(
                   onPressed: salvandoModal
@@ -719,7 +723,12 @@ class _GerenciarProdutosTabState extends State<GerenciarProdutosTab> {
         children: [
           // 1. CABEÇALHO INTERNO
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 24,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 16,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 24,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 16,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -731,19 +740,21 @@ class _GerenciarProdutosTabState extends State<GerenciarProdutosTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'Gestão de Produtos',
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: MediaQuery.sizeOf(context).width < 700 ? 16 : 18,
                               fontWeight: FontWeight.w800,
                               color: _corDarkSlate,
                               letterSpacing: -0.3,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: 10),
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 9, vertical: 3),
@@ -860,7 +871,7 @@ class _GerenciarProdutosTabState extends State<GerenciarProdutosTab> {
           // CORPO PRINCIPAL
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(20.0),
+              padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 10.0 : 20.0),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1360),
@@ -870,12 +881,12 @@ class _GerenciarProdutosTabState extends State<GerenciarProdutosTab> {
                       // 2. CARDS KPIs
                       if (_mostrarKpis) ...[
                         _buildKpiGrid(),
-                        const SizedBox(height: 16),
+                        SizedBox(height: MediaQuery.sizeOf(context).width < 700 ? 10 : 16),
                       ],
 
                       // 3. PAINEL DE BUSCA E FILTROS
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 10 : 16),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(16),

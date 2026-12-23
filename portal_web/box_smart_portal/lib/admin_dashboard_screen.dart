@@ -270,7 +270,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           // BARRA SUPERIOR DE CONTEXTO E FILTROS
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 24,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 16,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 24,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 16,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -282,18 +287,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 final tituloHeader = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Visão Estratégica & BI',
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: MediaQuery.sizeOf(context).width < 700 ? 16 : 18,
                             fontWeight: FontWeight.w800,
                             color: _corDarkSlate,
                             letterSpacing: -0.3,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
@@ -384,7 +391,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               color: _corPrimaria,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20.0),
+                padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 10.0 : 20.0),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1360),
@@ -737,12 +744,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildBlocoLeadTime() {
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     final num sepMin = _dadosLeadTime['tempo_medio_separacao_minutos'] ?? 0;
     final num entMin = _dadosLeadTime['tempo_medio_entrega_minutos'] ?? 0;
     final num totalMin = _dadosLeadTime['lead_time_total_minutos'] ?? 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isMobileLayout ? 12 : 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -769,95 +777,137 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Icon(Icons.speed_rounded, size: 18, color: _corPrimaria),
               ),
               const SizedBox(width: 10),
-              Text(
-                'Tempo Médio de Ciclo Logístico (Lead Time)',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: _corDarkSlate,
+              Expanded(
+                child: Text(
+                  'Tempo Médio de Ciclo Logístico (Lead Time)',
+                  style: TextStyle(
+                    fontSize: isMobileLayout ? 14 : 15,
+                    fontWeight: FontWeight.w800,
+                    color: _corDarkSlate,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _buildItemLeadTime(
-                'Separação em Loja',
-                '${sepMin.toStringAsFixed(1)} min',
-                Icons.inventory_2_outlined,
-                const Color(0xFFD97706),
-              ),
-              const SizedBox(width: 12),
-              _buildItemLeadTime(
-                'Tempo de Rota',
-                '${entMin.toStringAsFixed(1)} min',
-                Icons.delivery_dining_outlined,
-                const Color(0xFF7C3AED),
-              ),
-              const SizedBox(width: 12),
-              _buildItemLeadTime(
-                'Ciclo Total do Pedido',
-                '${totalMin.toStringAsFixed(1)} min',
-                Icons.timer_outlined,
-                const Color(0xFF059669),
-              ),
-            ],
-          ),
+          SizedBox(height: isMobileLayout ? 12 : 16),
+          if (isMobileLayout)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildItemLeadTime(
+                  'Separação em Loja',
+                  '${sepMin.toStringAsFixed(1)} min',
+                  Icons.inventory_2_outlined,
+                  const Color(0xFFD97706),
+                  expand: false,
+                ),
+                const SizedBox(height: 8),
+                _buildItemLeadTime(
+                  'Tempo de Rota',
+                  '${entMin.toStringAsFixed(1)} min',
+                  Icons.delivery_dining_outlined,
+                  const Color(0xFF7C3AED),
+                  expand: false,
+                ),
+                const SizedBox(height: 8),
+                _buildItemLeadTime(
+                  'Ciclo Total do Pedido',
+                  '${totalMin.toStringAsFixed(1)} min',
+                  Icons.timer_outlined,
+                  const Color(0xFF059669),
+                  expand: false,
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                _buildItemLeadTime(
+                  'Separação em Loja',
+                  '${sepMin.toStringAsFixed(1)} min',
+                  Icons.inventory_2_outlined,
+                  const Color(0xFFD97706),
+                ),
+                const SizedBox(width: 12),
+                _buildItemLeadTime(
+                  'Tempo de Rota',
+                  '${entMin.toStringAsFixed(1)} min',
+                  Icons.delivery_dining_outlined,
+                  const Color(0xFF7C3AED),
+                ),
+                const SizedBox(width: 12),
+                _buildItemLeadTime(
+                  'Ciclo Total do Pedido',
+                  '${totalMin.toStringAsFixed(1)} min',
+                  Icons.timer_outlined,
+                  const Color(0xFF059669),
+                ),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildItemLeadTime(String titulo, String valor, IconData icone, Color cor) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: cor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icone, color: cor, size: 20),
+  Widget _buildItemLeadTime(
+    String titulo,
+    String valor,
+    IconData icone,
+    Color cor, {
+    bool expand = true,
+  }) {
+    final Widget card = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: expand ? 14 : 12,
+        vertical: expand ? 14 : 12,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: cor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    valor,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: _corDarkSlate,
-                    ),
+            child: Icon(icone, color: cor, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  valor,
+                  style: TextStyle(
+                    fontSize: expand ? 18 : 17,
+                    fontWeight: FontWeight.w800,
+                    color: _corDarkSlate,
                   ),
-                  Text(
-                    titulo,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+    return expand ? Expanded(child: card) : card;
   }
 
   Widget _buildBlocoPrevisaoDemanda() {
@@ -924,7 +974,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final List clientes = _dadosChurn['clientes_em_risco'] ?? [];
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -1099,7 +1149,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(22.0),
+            padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 14.0 : 22.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

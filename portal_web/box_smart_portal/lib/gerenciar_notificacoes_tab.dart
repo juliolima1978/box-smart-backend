@@ -157,14 +157,128 @@ class _GerenciarNotificacoesTabState extends State<GerenciarNotificacoesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobileLayout ? 10.0 : 20.0,
+        vertical: isMobileLayout ? 10.0 : 16.0,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           bool telaEstreita = constraints.maxWidth < 900;
 
+          final tipoDropdown = DropdownButtonFormField<String>(
+            value: _tipoSelecionado,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Tipo',
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'alerta',
+                child: Text('Alerta Geral', overflow: TextOverflow.ellipsis),
+              ),
+              DropdownMenuItem(
+                value: 'oferta',
+                child: Text('Oferta', overflow: TextOverflow.ellipsis),
+              ),
+              DropdownMenuItem(
+                value: 'pedido',
+                child: Text('Pedido', overflow: TextOverflow.ellipsis),
+              ),
+            ],
+            onChanged: (value) => setState(() => _tipoSelecionado = value!),
+          );
+
+          final clienteIdField = TextFormField(
+            controller: _clienteIdController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'ID Cliente (Opcional)',
+              border: OutlineInputBorder(),
+            ),
+          );
+
+          final formChildren = <Widget>[
+            Text(
+              'Disparar Nova Campanha',
+              style: TextStyle(
+                fontSize: isMobileLayout ? 16.5 : 18,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+            SizedBox(height: isMobileLayout ? 14 : 20),
+            TextFormField(
+              controller: _tituloController,
+              decoration: const InputDecoration(
+                labelText: 'Título *',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) => value!.isEmpty ? 'Campo obrigatório' : null,
+            ),
+            SizedBox(height: isMobileLayout ? 12 : 16),
+            TextFormField(
+              controller: _mensagemController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Mensagem *',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) => value!.isEmpty ? 'Campo obrigatório' : null,
+            ),
+            SizedBox(height: isMobileLayout ? 12 : 16),
+            if (isMobileLayout)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  tipoDropdown,
+                  const SizedBox(height: 12),
+                  clienteIdField,
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(child: tipoDropdown),
+                  const SizedBox(width: 12),
+                  Expanded(child: clienteIdField),
+                ],
+              ),
+            SizedBox(height: isMobileLayout ? 16 : 24),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E3A8A),
+                minimumSize: const Size.fromHeight(48),
+                padding: EdgeInsets.symmetric(vertical: isMobileLayout ? 14 : 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: _enviando ? null : _dispararNotificacao,
+              icon: _enviando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.send, color: Colors.white),
+              label: Text(
+                _enviando ? 'Enviando...' : 'Disparar Notificação',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ];
+
           final formularioSection = Container(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isMobileLayout ? 12 : 20),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
@@ -172,77 +286,18 @@ class _GerenciarNotificacoesTabState extends State<GerenciarNotificacoesTab> {
             ),
             child: Form(
               key: _formKey,
-              child: ListView(
-                children: [
-                  const Text(
-                    'Disparar Nova Campanha',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                  ),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _tituloController,
-                    decoration: const InputDecoration(labelText: 'Título *', border: OutlineInputBorder()),
-                    validator: (value) => value!.isEmpty ? 'Campo obrigatório' : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _mensagemController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Mensagem *', border: OutlineInputBorder()),
-                    validator: (value) => value!.isEmpty ? 'Campo obrigatório' : null,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: _tipoSelecionado,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Tipo', border: OutlineInputBorder()),
-                          items: const [
-                            DropdownMenuItem(value: 'alerta', child: Text('Alerta Geral', overflow: TextOverflow.ellipsis)),
-                            DropdownMenuItem(value: 'oferta', child: Text('Oferta', overflow: TextOverflow.ellipsis)),
-                            DropdownMenuItem(value: 'pedido', child: Text('Pedido', overflow: TextOverflow.ellipsis)),
-                          ],
-                          onChanged: (value) => setState(() => _tipoSelecionado = value!),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _clienteIdController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'ID Cliente (Opc.)',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E3A8A),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: _enviando ? null : _dispararNotificacao,
-                    icon: _enviando
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Icon(Icons.send, color: Colors.white),
-                    label: Text(
-                      _enviando ? 'Enviando...' : 'Disparar Notificação',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
+              child: telaEstreita
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: formChildren,
+                    )
+                  : ListView(children: formChildren),
             ),
           );
 
           final historicoSection = Container(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isMobileLayout ? 12 : 20),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
@@ -251,11 +306,15 @@ class _GerenciarNotificacoesTabState extends State<GerenciarNotificacoesTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Histórico de Envios',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  style: TextStyle(
+                    fontSize: isMobileLayout ? 16.5 : 18,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF0F172A),
+                  ),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: isMobileLayout ? 12 : 16),
                 Expanded(
                   child: _carregandoHistorico
                       ? const Center(child: CircularProgressIndicator(color: Color(0xFF1E3A8A)))
@@ -290,9 +349,8 @@ class _GerenciarNotificacoesTabState extends State<GerenciarNotificacoesTab> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        // 🌟 TRAILING BLINDADO CONTRA OVERFLOW USANDO CONSTRAINEDBOX E WRAP
                         trailing: SizedBox(
-                          width: 140,
+                          width: isMobileLayout ? 108 : 140,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             mainAxisSize: MainAxisSize.min,
@@ -344,9 +402,9 @@ class _GerenciarNotificacoesTabState extends State<GerenciarNotificacoesTab> {
           if (telaEstreita) {
             return ListView(
               children: [
-                SizedBox(height: 380, child: formularioSection),
-                const SizedBox(height: 16),
-                SizedBox(height: 400, child: historicoSection),
+                formularioSection,
+                const SizedBox(height: 14),
+                SizedBox(height: 420, child: historicoSection),
               ],
             );
           }

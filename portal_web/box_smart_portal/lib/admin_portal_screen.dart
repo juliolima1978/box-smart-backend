@@ -175,6 +175,7 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
           baseUrl: widget.baseUrl,
           token: widget.token,
           nomeSeparador: nomeSalvo,
+          dentroDoPortal: true,
         ),
         perfisPermitidos: ['admin', 'gestor', 'separador'],
       ),
@@ -745,7 +746,7 @@ class _AdminPortalScreenState extends State<AdminPortalScreen> {
 
         Widget buildConteudoAtivo() {
           return Container(
-            margin: EdgeInsets.all(isMobile ? 10 : 20),
+            margin: EdgeInsets.all(isMobile ? 0 : 20),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),

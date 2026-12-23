@@ -259,13 +259,19 @@ class _AdminPedidosScreenState extends State<AdminPedidosScreen> {
           pagamento.contains(termo);
     }).toList();
 
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: Column(
         children: [
           // CABEÇALHO INTERNO
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              isMobileLayout ? 12 : 24,
+              isMobileLayout ? 10 : 16,
+              isMobileLayout ? 12 : 24,
+              isMobileLayout ? 10 : 16,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -277,18 +283,20 @@ class _AdminPedidosScreenState extends State<AdminPedidosScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text(
+                          Text(
                             'Gerenciamento de Pedidos',
                             style: TextStyle(
-                              color: Color(0xFF0F172A),
+                              color: const Color(0xFF0F172A),
                               fontWeight: FontWeight.w800,
-                              fontSize: 18,
+                              fontSize: isMobileLayout ? 16 : 18,
                               letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(width: 10),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                             decoration: BoxDecoration(
@@ -343,7 +351,7 @@ class _AdminPedidosScreenState extends State<AdminPedidosScreen> {
           // CORPO ROLÁVEL
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20.0),
+              padding: EdgeInsets.all(isMobileLayout ? 10.0 : 20.0),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1360),
@@ -352,11 +360,11 @@ class _AdminPedidosScreenState extends State<AdminPedidosScreen> {
                     children: [
                       // 1. CARDS KPIs
                       _buildKpiGrid(),
-                      const SizedBox(height: 18),
+                      SizedBox(height: isMobileLayout ? 12 : 18),
 
                       // 2. BARRA DE BUSCA E FILTROS
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.all(isMobileLayout ? 10 : 16),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(16),
@@ -1112,7 +1120,7 @@ class _AdminPedidosScreenState extends State<AdminPedidosScreen> {
       Color bgColor,
       ) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),

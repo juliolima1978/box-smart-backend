@@ -124,9 +124,10 @@ class _BoxPrimeAdminScreenState extends State<BoxPrimeAdminScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isMobileLayout = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
-      appBar: AppBar(
+      appBar: isMobileLayout ? null : AppBar(
         title: const Text(
           'Gerenciar Box Prime (Admin)',
           style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 18),
@@ -146,7 +147,7 @@ class _BoxPrimeAdminScreenState extends State<BoxPrimeAdminScreen> {
           : _erroCarregamento != null
           ? Center(
         child: Padding(
-          padding: const EdgeInsets.all(20.0),
+          padding: EdgeInsets.all(isMobileLayout ? 12.0 : 20.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -173,7 +174,7 @@ class _BoxPrimeAdminScreenState extends State<BoxPrimeAdminScreen> {
         ),
       )
           : SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.all(isMobileLayout ? 10.0 : 16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
