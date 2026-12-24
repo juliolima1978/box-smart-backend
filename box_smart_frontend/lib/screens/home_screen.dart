@@ -1,4 +1,4 @@
-﻿import 'jornal_ofertas_screen.dart';
+import 'jornal_ofertas_screen.dart';
 import 'dart:async';
 import 'package:box_smart_frontend/screens/painel/entregador_screen.dart';
 import 'package:box_smart_frontend/screens/search_screen.dart';
@@ -1944,6 +1944,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final String bannerTopoUrl = (secao['banner_topo_url'] ?? '')
             .toString()
             .trim();
+        final bool temBannerTopo = bannerTopoUrl.startsWith('http');
 
         final int paginaAtualSecao = _paginasSecoes[secaoKey] ?? 0;
 
@@ -1969,7 +1970,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return SliverToBoxAdapter(
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 12),
-            padding: const EdgeInsets.only(top: 18, bottom: 16),
+            padding: EdgeInsets.only(top: temBannerTopo ? 0 : 18, bottom: 16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -1987,18 +1988,50 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (bannerTopoUrl.startsWith('http'))
+                if (temBannerTopo)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(
-                        bannerTopoUrl,
-                        width: double.infinity,
-                        height: 110,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Stack(
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 220),
+                          child: Image.network(
+                            bannerTopoUrl,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Container(
+                                width: double.infinity,
+                                height: 130,
+                                color: corFundoSecundaria.withValues(alpha: 0.4),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) =>
+                                const SizedBox(
+                                  width: double.infinity,
+                                  height: 18,
+                                ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  stops: const [0.78, 1.0],
+                                  colors: [
+                                    Colors.transparent,
+                                    corFundo.withValues(alpha: 0.65),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 Padding(
