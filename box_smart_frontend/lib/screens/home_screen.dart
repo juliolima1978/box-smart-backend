@@ -1991,47 +1991,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (temBannerTopo)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),
-                    child: Stack(
-                      children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 220),
-                          child: Image.network(
-                            bannerTopoUrl,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: Image.network(
+                        bannerTopoUrl,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
                             width: double.infinity,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
-                                width: double.infinity,
-                                height: 130,
-                                color: corFundoSecundaria.withValues(alpha: 0.4),
-                              );
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                const SizedBox(
-                                  width: double.infinity,
-                                  height: 18,
-                                ),
-                          ),
-                        ),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  stops: const [0.78, 1.0],
-                                  colors: [
-                                    Colors.transparent,
-                                    corFundo.withValues(alpha: 0.65),
-                                  ],
-                                ),
-                              ),
+                            height: 130,
+                            color: corFundoSecundaria.withValues(alpha: 0.4),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox(
+                              width: double.infinity,
+                              height: 18,
                             ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 Padding(
