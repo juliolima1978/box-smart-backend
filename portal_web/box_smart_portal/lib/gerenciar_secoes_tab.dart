@@ -292,8 +292,13 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
       return titulo.contains(_termoBusca.toLowerCase());
     }).toList();
 
+    final bool isMobile = MediaQuery.sizeOf(context).width < 700;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12.0 : 20.0,
+        vertical: isMobile ? 10.0 : 16.0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -520,58 +525,71 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                 const SizedBox(height: 14),
               ],
             ),
-            secondChild: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+            secondChild: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Align(
+                alignment: isMobile
+                    ? Alignment.center
+                    : Alignment.centerRight,
+                child: SizedBox(
+                  width: isMobile ? double.infinity : null,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
-                    ),
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _mostrarFiltros = !_mostrarFiltros;
-                    });
-                  },
-                  icon: const Icon(
-                    Icons.visibility_rounded,
-                    color: Color(0xFF1E3A8A),
-                    size: 18,
-                  ),
-                  label: const Text(
-                    'Mostrar Cabeçalho e Filtros',
-                    style: TextStyle(
+                    onPressed: () {
+                      setState(() {
+                        _mostrarFiltros = !_mostrarFiltros;
+                      });
+                    },
+                    icon: const Icon(
+                      Icons.visibility_rounded,
                       color: Color(0xFF1E3A8A),
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      size: 18,
+                    ),
+                    label: const Text(
+                      'Mostrar Cabeçalho e Filtros',
+                      style: TextStyle(
+                        color: Color(0xFF1E3A8A),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: _isLoading
-                  ? const Center(
+            child: _isLoading
+                ? Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: const Center(
                       child: CircularProgressIndicator(
                         color: Color(0xFF1E3A8A),
                       ),
-                    )
-                  : secoesFiltradas.isEmpty
-                  ? const Center(
+                    ),
+                  )
+                : secoesFiltradas.isEmpty
+                ? Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: const Center(
                       child: Text(
                         'Nenhuma seção promocional encontrada.',
                         style: TextStyle(
@@ -579,12 +597,14 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                           fontSize: 15,
                         ),
                       ),
-                    )
-                  : ListView.separated(
-                      itemCount: secoesFiltradas.length,
-                      separatorBuilder: (context, index) =>
-                          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                      itemBuilder: (context, index) {
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(2, 2, 2, 20),
+                    itemCount: secoesFiltradas.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
                         final s = Map<String, dynamic>.from(
                           secoesFiltradas[index],
                         );
@@ -668,335 +688,541 @@ class _GerenciarSecoesTabState extends State<GerenciarSecoesTab> {
                                   .join(', ')
                             : 'Nenhum produto vinculado';
 
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: corIconeFundo,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: ehTematica
-                                        ? corIconeFrente
-                                        : ehCarrosselVertical
-                                        ? const Color(0xFFA7F3D0)
-                                        : const Color(0xFFBFDBFE),
-                                  ),
-                                ),
-                                child: Icon(
-                                  ehTematica
-                                      ? Icons.local_fire_department_rounded
-                                      : ehCarrosselVertical
-                                      ? Icons.view_carousel_rounded
-                                      : ehBanner
-                                      ? Icons.image_rounded
-                                      : Icons.grid_view_rounded,
-                                  color: corIconeFrente,
-                                  size: 22,
-                                ),
+                        final Color corFaixa = !ativa
+                            ? const Color(0xFF94A3B8)
+                            : ehTematica
+                            ? (corIconeFundo.computeLuminance() > 0.85
+                                  ? corIconeFrente
+                                  : corIconeFundo)
+                            : const Color(0xFF10B981);
+                        final String labelQtdProds = qtdProds == 1
+                            ? '1 produto'
+                            : '$qtdProds produtos';
+                        final String labelCardsVerticais =
+                            cardsImagem.length == 1
+                            ? '1 card vertical'
+                            : '${cardsImagem.length} cards verticais';
+
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: ativa
+                                ? Colors.white
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: ativa
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFFE2E8F0),
+                              width: 1.1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(
+                                  0xFF0F172A,
+                                ).withValues(alpha: ativa ? 0.065 : 0.025),
+                                blurRadius: ativa ? 10 : 4,
+                                offset: Offset(0, ativa ? 3 : 1),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      titulo,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                        color: Color(0xFF1E293B),
+                              if (ativa)
+                                BoxShadow(
+                                  color: const Color(
+                                    0xFF0F172A,
+                                  ).withValues(alpha: 0.025),
+                                  blurRadius: 2,
+                                  offset: const Offset(0, 1),
+                                ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12.9),
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  left: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: 5,
+                                  child: ColoredBox(color: corFaixa),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 5),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsets.fromLTRB(
+                                          isMobile ? 12 : 16,
+                                          isMobile ? 12 : 14,
+                                          isMobile ? 12 : 16,
+                                          10,
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Opacity(
+                                              opacity: ativa ? 1.0 : 0.72,
+                                              child: Container(
+                                                width: 44,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  color: corIconeFundo,
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  border: Border.all(
+                                                    color: ehTematica
+                                                        ? corIconeFrente
+                                                        : ehCarrosselVertical
+                                                        ? const Color(
+                                                            0xFFA7F3D0,
+                                                          )
+                                                        : const Color(
+                                                            0xFFBFDBFE,
+                                                          ),
+                                                  ),
+                                                ),
+                                                child: Icon(
+                                                  ehTematica
+                                                      ? Icons
+                                                            .local_fire_department_rounded
+                                                      : ehCarrosselVertical
+                                                      ? Icons
+                                                            .view_carousel_rounded
+                                                      : ehBanner
+                                                      ? Icons.image_rounded
+                                                      : Icons.grid_view_rounded,
+                                                  color: corIconeFrente,
+                                                  size: 22,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    titulo,
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      fontSize: 14.5,
+                                                      color: ativa
+                                                          ? const Color(
+                                                              0xFF0F172A,
+                                                            )
+                                                          : const Color(
+                                                              0xFF475569,
+                                                            ),
+                                                    ),
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 5,
+                                                    children: [
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 7,
+                                                              vertical: 2.5,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: bgCanal,
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                5,
+                                                              ),
+                                                        ),
+                                                        child: Text(
+                                                          labelCanal,
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                            color: txtCanal,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 6,
+                                                              vertical: 2.5,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: const Color(
+                                                            0xFFF1F5F9,
+                                                          ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                5,
+                                                              ),
+                                                        ),
+                                                        child: Text(
+                                                          'Ordem: $ordem',
+                                                          style:
+                                                              const TextStyle(
+                                                                fontSize: 10,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color: Color(
+                                                                  0xFF475569,
+                                                                ),
+                                                              ),
+                                                        ),
+                                                      ),
+                                                      if (ehCarrosselVertical)
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 2.5,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFECFDF5,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  5,
+                                                                ),
+                                                          ),
+                                                          child: Text(
+                                                            labelCardsVerticais,
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 10,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Color(
+                                                                    0xFF047857,
+                                                                  ),
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      if (!semProdutos)
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 2.5,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFEFF6FF,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  5,
+                                                                ),
+                                                          ),
+                                                          child: Text(
+                                                            labelQtdProds,
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 10,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Color(
+                                                                    0xFF1E3A8A,
+                                                                  ),
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 6,
+                                                              vertical: 2.5,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: ehTematica
+                                                              ? corIconeFundo
+                                                              : const Color(
+                                                                  0xFFF8FAFC,
+                                                                ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                5,
+                                                              ),
+                                                          border: Border.all(
+                                                            color: ehTematica
+                                                                ? corIconeFrente
+                                                                : const Color(
+                                                                    0xFFE2E8F0,
+                                                                  ),
+                                                          ),
+                                                        ),
+                                                        child: Text(
+                                                          ehTematica
+                                                              ? 'Temática: ${(s['badge_texto'] ?? 'Campanha').toString()}'
+                                                              : 'Tipo: $tipo',
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight:
+                                                                ehTematica
+                                                                ? FontWeight
+                                                                      .bold
+                                                                : FontWeight
+                                                                      .normal,
+                                                            color: ehTematica
+                                                                ? corIconeFrente
+                                                                : const Color(
+                                                                    0xFF64748B,
+                                                                  ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (ehBanner &&
+                                                          acaoTipo != null &&
+                                                          acaoTipo.isNotEmpty)
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 2.5,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFFEF3C7,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  5,
+                                                                ),
+                                                            border: Border.all(
+                                                              color:
+                                                                  const Color(
+                                                                    0xFFFCD34D,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                          child: Text(
+                                                            acaoTipo ==
+                                                                    'categoria'
+                                                                ? 'Clique: ${acaoValor ?? 'Categoria'}'
+                                                                : 'Clique: Clube Box Prime',
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 10,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Color(
+                                                                    0xFFB45309,
+                                                                  ),
+                                                                ),
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                  if (!semProdutos) ...[
+                                                    const SizedBox(height: 8),
+                                                    Text(
+                                                      'Itens: $nomesProdutos',
+                                                      style: const TextStyle(
+                                                        fontSize: 11.5,
+                                                        color: Color(
+                                                          0xFF64748B,
+                                                        ),
+                                                        fontStyle:
+                                                            FontStyle.italic,
+                                                      ),
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 4,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: bgCanal,
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            labelCanal,
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              color: txtCanal,
+                                      Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: isMobile ? 12 : 16,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: ativa
+                                              ? const Color(0xFFF8FAFC)
+                                              : const Color(0xFFF1F5F9),
+                                          border: const Border(
+                                            top: BorderSide(
+                                              color: Color(0xFFE2E8F0),
                                             ),
                                           ),
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFF1F5F9),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                SizedBox(
+                                                  height: 26,
+                                                  child: Transform.scale(
+                                                    scale: 0.80,
+                                                    alignment:
+                                                        Alignment.centerLeft,
+                                                    child: Switch(
+                                                      value: ativa,
+                                                      activeThumbColor:
+                                                          const Color(
+                                                            0xFF10B981,
+                                                          ),
+                                                      activeTrackColor:
+                                                          const Color(
+                                                            0xFFA7F3D0,
+                                                          ),
+                                                      materialTapTargetSize:
+                                                          MaterialTapTargetSize
+                                                              .shrinkWrap,
+                                                      onChanged: atualizando
+                                                          ? null
+                                                          : (
+                                                              val,
+                                                            ) => _alternarStatusSecao(
+                                                              secoesFiltradas[index],
+                                                              val,
+                                                            ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 2),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: ativa
+                                                        ? const Color(
+                                                            0xFFECFDF5,
+                                                          )
+                                                        : const Color(
+                                                            0xFFFEF2F2,
+                                                          ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: ativa
+                                                          ? const Color(
+                                                              0xFFA7F3D0,
+                                                            )
+                                                          : const Color(
+                                                              0xFFFCA5A5,
+                                                            ),
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    ativa ? 'Ativa' : 'Inativa',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: ativa
+                                                          ? const Color(
+                                                              0xFF047857,
+                                                            )
+                                                          : const Color(
+                                                              0xFFB91C1C,
+                                                            ),
+                                                      fontSize: 10.5,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                          child: Text(
-                                            'Ordem: $ordem',
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF475569),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                SizedBox(
+                                                  height: 32,
+                                                  width: 32,
+                                                  child: IconButton(
+                                                    style: IconButton.styleFrom(
+                                                      backgroundColor:
+                                                          const Color(
+                                                            0xFFEFF6FF,
+                                                          ),
+                                                      side: const BorderSide(
+                                                        color: Color(
+                                                          0xFFBFDBFE,
+                                                        ),
+                                                      ),
+                                                      padding: EdgeInsets.zero,
+                                                    ),
+                                                    icon: const Icon(
+                                                      Icons.edit_outlined,
+                                                      color: Color(0xFF1E3A8A),
+                                                      size: 16,
+                                                    ),
+                                                    tooltip: 'Editar',
+                                                    onPressed: () =>
+                                                        _exibirFormularioSecao(
+                                                          s,
+                                                        ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                SizedBox(
+                                                  height: 32,
+                                                  width: 32,
+                                                  child: IconButton(
+                                                    style: IconButton.styleFrom(
+                                                      backgroundColor:
+                                                          const Color(
+                                                            0xFFFEF2F2,
+                                                          ),
+                                                      side: const BorderSide(
+                                                        color: Color(
+                                                          0xFFFECACA,
+                                                        ),
+                                                      ),
+                                                      padding: EdgeInsets.zero,
+                                                    ),
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .delete_outline_rounded,
+                                                      color: Color(0xFFEF4444),
+                                                      size: 16,
+                                                    ),
+                                                    tooltip: 'Excluir',
+                                                    onPressed: () =>
+                                                        _deletarSecao(
+                                                          id,
+                                                          titulo,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
+                                          ],
                                         ),
-                                        if (ehCarrosselVertical)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFECFDF5),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              '${cardsImagem.length} cards verticais',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF047857),
-                                              ),
-                                            ),
-                                          ),
-                                        if (!semProdutos)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFEFF6FF),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              '$qtdProds produtos',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF1E3A8A),
-                                              ),
-                                            ),
-                                          ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: ehTematica
-                                                ? corIconeFundo
-                                                : const Color(0xFFF8FAFC),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                            border: Border.all(
-                                              color: ehTematica
-                                                  ? corIconeFrente
-                                                  : const Color(0xFFE2E8F0),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            ehTematica
-                                                ? 'Temática: ${(s['badge_texto'] ?? 'Campanha').toString()}'
-                                                : 'Tipo: $tipo',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: ehTematica
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                              color: ehTematica
-                                                  ? corIconeFrente
-                                                  : const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ),
-                                        if (ehBanner &&
-                                            acaoTipo != null &&
-                                            acaoTipo.isNotEmpty)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFFEF3C7),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                              border: Border.all(
-                                                color: const Color(0xFFFCD34D),
-                                              ),
-                                            ),
-                                            child: Text(
-                                              acaoTipo == 'categoria'
-                                                  ? 'Clique: ${acaoValor ?? 'Categoria'}'
-                                                  : 'Clique: Clube Box Prime',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFFB45309),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    if (!semProdutos) ...[
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        'Itens: $nomesProdutos',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF64748B),
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ],
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            SizedBox(
-                                              height: 24,
-                                              child: Transform.scale(
-                                                scale: 0.78,
-                                                alignment: Alignment.centerLeft,
-                                                child: Switch(
-                                                  value: ativa,
-                                                  activeColor: const Color(
-                                                    0xFF10B981,
-                                                  ),
-                                                  materialTapTargetSize:
-                                                      MaterialTapTargetSize
-                                                          .shrinkWrap,
-                                                  onChanged: atualizando
-                                                      ? null
-                                                      : (
-                                                          val,
-                                                        ) => _alternarStatusSecao(
-                                                          secoesFiltradas[index],
-                                                          val,
-                                                        ),
-                                                ),
-                                              ),
-                                            ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 3,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: ativa
-                                                    ? const Color(0xFFECFDF5)
-                                                    : const Color(0xFFFEF2F2),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                                border: Border.all(
-                                                  color: ativa
-                                                      ? const Color(0xFFA7F3D0)
-                                                      : const Color(0xFFFCA5A5),
-                                                ),
-                                              ),
-                                              child: Text(
-                                                ativa ? 'Ativa' : 'Inativa',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: ativa
-                                                      ? const Color(0xFF047857)
-                                                      : const Color(0xFFB91C1C),
-                                                  fontSize: 10,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            SizedBox(
-                                              height: 28,
-                                              width: 28,
-                                              child: IconButton(
-                                                style: IconButton.styleFrom(
-                                                  backgroundColor: const Color(
-                                                    0xFFEFF6FF,
-                                                  ),
-                                                  padding: EdgeInsets.zero,
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.edit_outlined,
-                                                  color: Color(0xFF1E3A8A),
-                                                  size: 15,
-                                                ),
-                                                tooltip: 'Editar',
-                                                onPressed: () =>
-                                                    _exibirFormularioSecao(s),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            SizedBox(
-                                              height: 28,
-                                              width: 28,
-                                              child: IconButton(
-                                                style: IconButton.styleFrom(
-                                                  backgroundColor: const Color(
-                                                    0xFFFEF2F2,
-                                                  ),
-                                                  padding: EdgeInsets.zero,
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.delete_outline_rounded,
-                                                  color: Color(0xFFEF4444),
-                                                  size: 15,
-                                                ),
-                                                tooltip: 'Excluir',
-                                                onPressed: () =>
-                                                    _deletarSecao(id, titulo),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         );
                       },
                     ),
-            ),
           ),
         ],
       ),
